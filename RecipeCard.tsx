@@ -26,6 +26,7 @@ type Recipe = {
   spoonacularScore?: number;
   servings?: number;
   likes?: number;
+  mealType?: string;
 };
 
 type Props = {
@@ -167,7 +168,7 @@ const RecipeCard = ({ recipe, isHistoryCard, isFavoriteCard, isUploaded, onRemov
 
     try {
       if (increment) {
-        await addFavorite(favoritePayload);
+        await addFavorite(favoritePayload as any);
       } else {
         await removeFavorite(recipe.id);
       }

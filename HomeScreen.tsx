@@ -24,8 +24,7 @@ const apiKey = "059c682c94e64f6994efde62755e710d"; // - gehlot7058@students.d211
 
 
 const HomeScreen: React.FC = () => {
-    const [recipes, setRecipes] = useState<{ id: number; title: string; image: string; servings: number; 
-        readyInMinutes: number; spoonacularScore: number; mealType: string }[]>([]);
+    const [recipes, setRecipes] = useState<Recipe[]>([]);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [errorMessage, setErrorMessage] = useState<string>('');
     const [isModalVisible, setIsModalVisible] = useState(false);
