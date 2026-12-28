@@ -58,6 +58,22 @@ service cloud.firestore {
       }
     }
 
+    // Comments on any recipe. You can delete your own, and any on a recipe you shared.
+    match /recipes/{recipeId}/comments/{commentId} {
+      function validComment() {
+        let comment = request.resource.data;
+        return comment.keys().hasOnly(['text', 'authorId', 'createdAt'])
+          && comment.authorId == request.auth.uid
+          && comment.text is string && comment.text.size() > 0 && comment.text.size() <= 500
+          && comment.createdAt == request.time;
+      }
+
+      allow read: if signedIn();
+      allow create: if signedIn() && validComment();
+      allow delete: if signedIn() && (resource.data.authorId == request.auth.uid
+        || exists(/databases/$(database)/documents/users/$(request.auth.uid)/uploadedRecipes/$(recipeId)));
+    }
+
     // A chat's id is the ids of its two people, joined by an underscore
     match /chats/{chatId}/messages/{messageId} {
       function inChat() {

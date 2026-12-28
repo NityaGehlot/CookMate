@@ -8,11 +8,14 @@ import { fetchRecipeApi } from './recipeApi';
 import { useHistory } from './HistoryContext';
 import { showDialog, showToast } from './Dialog';
 import { Button, CheckRow, fullPage, HeartButton, IconButton, Loading, Notice, page, Plate, screen, T, UserRow } from './ui';
+import Comments, { CommentSheet, useComments } from './Comments';
 import { MoreToCook } from './RecipeGrid';
 import { colors, fonts, useContentWidth, useWide } from './theme';
 import { recipeFacts, toIngredients, toRecipe, toSteps, useRecipeActions } from './recipes';
 import { getFriends, Person, sendMessage } from './UserService';
 import { RootStackParamList } from './types';
+
+const commentsWidth = 384;
 
 const RecipeDetailScreen = () => {
   const { id, isUploaded = false, ownerId, recommendedReason, favoriteTitle } =
@@ -27,8 +30,12 @@ const RecipeDetailScreen = () => {
   const { addToHistory } = useHistory();
   const { toggleSaved, isFavorite } = useRecipeActions();
   const { top } = useSafeAreaInsets();
-  const width = useContentWidth();
-  const wide = useWide();
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const { comments, failed: commentsFailed } = useComments(id);
+  // On computers the comments open beside the recipe and push it over
+  const computer = useWide();
+  const width = useContentWidth() - (computer && commentsOpen ? commentsWidth : 0);
+  const wide = computer && width >= 700;
 
   const myId = auth.currentUser?.uid;
   const recipeOwnerId = isUploaded ? ownerId || myId : undefined;
@@ -162,6 +169,8 @@ const RecipeDetailScreen = () => {
   const facts = [recipeFacts(recipe), score > 0 && `rated ${score} out of 100`].filter(Boolean).join(', ');
   const plate = wide ? Math.min(width * 0.42, 560) : Math.min(width * 1.1, 480);
 
+  const commentProps = { recipeId: id, isMine, comments, failed: commentsFailed, onClose: () => setCommentsOpen(false) };
+
   const controls = (
     <View style={[styles.controls, { top: top + 20 }]}>
       <IconButton icon="chevron-back" label="Back" background={colors.white} onPress={goBack} />
@@ -173,7 +182,8 @@ const RecipeDetailScreen = () => {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.petal }}>
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.petal }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={wide ? styles.wide : undefined}>
           <View style={wide ? [{ width: plate }, styles.follows] : { height: plate * 0.7, alignItems: 'center', overflow: 'visible' }}>
@@ -198,6 +208,14 @@ const RecipeDetailScreen = () => {
             {recommendedReason && favoriteTitle && (
               <T color={colors.mute} style={{ marginTop: 8 }}>Suggested because you liked {favoriteTitle}.</T>
             )}
+
+            <Button
+              label={comments?.length ? `${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}` : 'Comment'}
+              icon="chatbubble-outline"
+              kind="onColor"
+              onPress={() => setCommentsOpen((open) => !open)}
+              style={{ marginTop: 16, alignSelf: 'flex-start' }}
+            />
 
             <T v="h2" style={styles.section}>Ingredients</T>
             {ingredients.length === 0 ? <T color={colors.mute}>No ingredients listed.</T> : (
@@ -236,6 +254,11 @@ const RecipeDetailScreen = () => {
         <MoreToCook skip={id} style={fullPage} />
       </ScrollView>
       {controls}
+      </View>
+
+      {computer
+        ? commentsOpen && <View style={styles.comments} role="complementary" aria-label="Comments"><Comments {...commentProps} /></View>
+        : <CommentSheet visible={commentsOpen} {...commentProps} />}
 
       <Modal visible={friends !== null} transparent animationType="fade" onRequestClose={() => setFriends(null)}>
         <View style={styles.backdrop}>
@@ -260,6 +283,7 @@ const styles = StyleSheet.create({
   wide: { flexDirection: 'row', gap: 64, width: '100%', maxWidth: 1360, alignSelf: 'center', paddingHorizontal: 48 },
   // The plate stays in view while the steps scroll past it
   follows: Platform.OS === 'web' ? { position: 'sticky' as any, top: 0, alignSelf: 'flex-start' } : {},
+  comments: { width: commentsWidth, backgroundColor: colors.white, borderLeftWidth: 2, borderLeftColor: colors.line },
   section: { marginTop: 28, marginBottom: 8 },
   step: { flexDirection: 'row', gap: 14, paddingVertical: 8 },
   stepNumber: { width: 24, fontFamily: fonts.heading, fontSize: 21, color: colors.beet },

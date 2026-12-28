@@ -16,6 +16,7 @@ come back to it and started refining it: putting it on the web, fixing bugs, and
   from a fresh pick on the home screen.
 - **Get recommendations** based on the recipes you've favorited.
 - **Save recipes** to your favorites, and look back at the ones you've viewed.
+- **Comment** on any recipe.
 - **Build a grocery list** from a recipe's ingredients, add your own items, check them off, and find
   a store nearby.
 - **Share your own recipes** with a photo, and explore what other people have uploaded.
