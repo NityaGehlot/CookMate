@@ -49,7 +49,15 @@ export type Recipe = {
     reason?: string;
     favoriteTitle?: string;
     likes?: number;
+    /** One per line. Only on recipes that arrived with their full details. */
+    ingredients?: string;
+    instructions?: string;
+    /** The site a Spoonacular recipe came from. */
+    credit?: string;
 };
+
+/** A recipe with the name of the person who shared it. */
+export type CardRecipe = Recipe & { uploaderUsername?: string };
 
 export interface User {
   id: string;

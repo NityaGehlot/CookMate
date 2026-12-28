@@ -18,6 +18,8 @@ export const T = ({ v = 'body', color = colors.aubergine, style, ...props }: TPr
 
 type ButtonProps = {
   label: string;
+  /** What screen readers say, for buttons with only an icon. */
+  name?: string;
   onPress?: () => void;
   kind?: 'primary' | 'quiet' | 'danger' | 'coral' | 'onColor';
   icon?: IconName;
@@ -34,12 +36,12 @@ const buttonColors = {
   onColor: [colors.white, colors.beet],
 };
 
-export const Button = ({ label, onPress, kind = 'primary', icon, busy, disabled, style }: ButtonProps) => {
+export const Button = ({ label, name, onPress, kind = 'primary', icon, busy, disabled, style }: ButtonProps) => {
   const [background, text] = buttonColors[kind];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={name ?? label}
       disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -49,7 +51,7 @@ export const Button = ({ label, onPress, kind = 'primary', icon, busy, disabled,
       {busy ? <ActivityIndicator color={text} /> : (
         <>
           {icon && <Ionicons name={icon} size={20} color={text} />}
-          <Text style={[styles.buttonText, { color: text }]}>{label}</Text>
+          {label !== '' && <Text style={[styles.buttonText, { color: text }]}>{label}</Text>}
         </>
       )}
     </Pressable>
@@ -75,17 +77,6 @@ export const IconButton = ({ icon, label, onPress, color = colors.aubergine, bac
   >
     <Ionicons name={icon} size={24} color={color} />
   </Pressable>
-);
-
-export const HeartButton = ({ on, onPress, background }: { on: boolean; onPress: () => void; background?: string }) => (
-  <IconButton
-    icon={on ? 'heart' : 'heart-outline'}
-    label={on ? 'Remove from saved' : 'Save recipe'}
-    selected={on}
-    color={colors.beet}
-    background={background}
-    onPress={onPress}
-  />
 );
 
 type FieldProps = TextInputProps & { label?: string; dark?: boolean; right?: React.ReactNode; left?: IconName; fieldColor?: string };

@@ -1,0 +1,69 @@
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import ShareSheet from './ShareSheet';
+import { T } from './ui';
+import { colors, fonts } from './theme';
+import { useLikes } from './LikesContext';
+import { useRecipeActions } from './recipes';
+import { Recipe } from './types';
+
+type Props = {
+  recipe: Recipe;
+  comments?: number;
+  onComment: () => void;
+  /** 'side' runs down the edge of a feed post, 'row' sits under a recipe's name. */
+  layout: 'side' | 'row';
+  /** White icons, for on top of a photo. */
+  onPhoto?: boolean;
+};
+
+const short = (count: number) => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0)}K`);
+
+/** Like, comment, save and share. */
+const PostActions = ({ recipe, comments = 0, onComment, layout, onPhoto }: Props) => {
+  const { isLiked, likeCount, toggleLike } = useLikes();
+  const { toggleSaved, isFavorite } = useRecipeActions();
+  const [sharing, setSharing] = useState(false);
+  const liked = isLiked(recipe);
+  const saved = isFavorite(recipe.id);
+  const likes = likeCount(recipe);
+
+  const actions = [
+    { icon: liked ? 'heart' : 'heart-outline', label: liked ? 'Unlike' : 'Like', text: likes ? short(likes) : 'Like', on: liked, tint: colors.coral, onPress: () => toggleLike(recipe) },
+    { icon: 'chatbubble-ellipses-outline', label: 'Comments', text: comments ? short(comments) : 'Comment', onPress: onComment },
+    { icon: saved ? 'bookmark' : 'bookmark-outline', label: saved ? 'Remove from saved' : 'Save recipe', text: saved ? 'Saved' : 'Save', on: saved, tint: '#FFC94A', onPress: () => toggleSaved(recipe) },
+    { icon: 'arrow-redo-outline', label: 'Share', text: 'Share', onPress: () => setSharing(true) },
+  ];
+
+  return (
+    <View style={layout === 'side' ? styles.side : styles.row}>
+      {actions.map(({ icon, label, text, on, tint, onPress }) => (
+        <Pressable
+          key={text + label}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityState={on === undefined ? undefined : { selected: on }}
+          onPress={onPress}
+          style={({ pressed }) => [styles.action, pressed && { transform: [{ scale: 0.88 }] }]}
+        >
+          <View style={[styles.circle, { backgroundColor: onPhoto ? 'rgba(52, 20, 58, 0.55)' : layout === 'side' ? colors.petal : colors.white }]}>
+            <Ionicons name={icon as any} size={25} color={on ? (onPhoto ? tint : colors.beet) : onPhoto ? colors.white : colors.aubergine} />
+          </View>
+          <T style={styles.count} color={onPhoto ? colors.white : colors.aubergine}>{text}</T>
+        </Pressable>
+      ))}
+      <ShareSheet recipe={recipe} visible={sharing} onClose={() => setSharing(false)} />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  side: { gap: 14, alignItems: 'center' },
+  row: { flexDirection: 'row', gap: 18, marginTop: 18 },
+  action: { alignItems: 'center', gap: 3, minWidth: 54 },
+  circle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  count: { fontFamily: fonts.strong, fontSize: 13, lineHeight: 17 },
+});
+
+export default PostActions;

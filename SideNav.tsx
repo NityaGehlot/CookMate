@@ -14,7 +14,7 @@ const items: Item[] = [
   { label: 'Explore', screen: 'Explore', tab: true, icon: 'compass' },
   { label: 'Messages', screen: 'MessagesScreen', icon: 'chatbubble' },
   { label: 'Groceries', screen: 'Groceries', tab: true, icon: 'cart' },
-  { label: 'Saved', screen: 'Favorite', icon: 'heart' },
+  { label: 'Saved', screen: 'Favorite', icon: 'bookmark' },
   { label: 'History', screen: 'History', icon: 'time' },
   { label: 'Profile', screen: 'Profile', tab: true, icon: 'person' },
 ];

@@ -7,7 +7,7 @@ import { colors } from './theme';
 import { followerText, Person, setFollowing } from './UserService';
 
 /** People to follow: a column beside the page on computers, a row to swipe on phones. */
-const Cooks = ({ cooks, column }: { cooks: Person[]; column?: boolean }) => {
+const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean; onChange?: (uid: string, on: boolean) => void }) => {
   const navigation = useNavigation<any>();
   const [followed, setFollowed] = useState<string[]>([]);
 
@@ -16,6 +16,7 @@ const Cooks = ({ cooks, column }: { cooks: Person[]; column?: boolean }) => {
     try {
       await setFollowing(uid, follow);
       setFollowed((prev) => (follow ? [...prev, uid] : prev.filter((id) => id !== uid)));
+      onChange?.(uid, follow);
     } catch (error) {
       console.error('Following failed:', error);
       showDialog({ title: `Couldn't ${follow ? 'follow' : 'unfollow'} ${username}`, message: 'Check your connection and try again.' });

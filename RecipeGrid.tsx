@@ -1,40 +1,38 @@
 import React, { useEffect, useState } from 'react';
 import { StyleProp, View, ViewStyle } from 'react-native';
-import RecipeCard, { CardRecipe } from './RecipeCard';
+import RecipeCard from './RecipeCard';
 import { T } from './ui';
 import { useContentWidth } from './theme';
 import { getRecipeIdeas } from './recipes';
-import { Recipe } from './types';
+import { CardRecipe, Recipe } from './types';
 
 type GridProps = {
   recipes: CardRecipe[];
   /** Stop after this many full rows. */
   rows?: number;
-  onSaved?: (recipe: Recipe) => void;
   onRemove?: (recipe: Recipe) => void;
 };
 
 const columnsFor = (width: number) => (width < 560 ? 2 : width < 820 ? 3 : width < 1120 ? 4 : width < 1400 ? 5 : 6);
 
 /** Recipe photos in as many columns as fit. */
-export const RecipeGrid = ({ recipes, rows, onSaved, onRemove }: GridProps) => {
+export const RecipeGrid = ({ recipes, rows, onRemove }: GridProps) => {
   const guess = useContentWidth() - 44;
   const [measured, setMeasured] = useState(0);
   const width = measured || guess;
   const columns = columnsFor(width);
-  const gap = width < 560 ? 14 : 20;
+  const gap = width < 560 ? 8 : 16;
   const shown = rows ? recipes.slice(0, rows * columns) : recipes;
 
   return (
     <View
       onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
-      style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: 28 }}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: width < 560 ? 18 : 24 }}
     >
       {shown.map((recipe) => (
         <View key={`${recipe.uploaderId ?? ''}-${recipe.id}`} style={{ width: Math.floor((width - gap * (columns - 1)) / columns) }}>
           <RecipeCard
             recipe={recipe}
-            onSaved={onSaved && (() => onSaved(recipe))}
             onRemove={onRemove && (() => onRemove(recipe))}
           />
         </View>

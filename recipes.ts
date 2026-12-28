@@ -1,9 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
-import { doc, getDoc, getDocs, collection, runTransaction } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { fetchRecipeApi } from './recipeApi';
 import { useFavorites } from './FavoritesContext';
 import { showDialog } from './Dialog';
+import { isUploadedId } from './recipeIds';
 import { Recipe } from './types';
 
 /** Turns a Spoonacular recipe into the shape the app uses. */
@@ -16,7 +17,12 @@ export const toRecipe = (r: any): Recipe => ({
   spoonacularScore: Math.round(Number(r.spoonacularScore) || 0),
   mealType: r.dishTypes?.[0] || '',
   diets: Array.isArray(r.diets) ? r.diets : [],
+  // Firestore refuses undefined, so these are left out when missing
+  ...(r.extendedIngredients ? { ingredients: toIngredients(r).join('\n'), instructions: toSteps(r).join('\n') } : {}),
+  ...(r.sourceName ? { credit: r.sourceName } : {}),
 });
+
+export const recipeKey = (recipe: Recipe) => `${recipe.uploaderId ?? ''}-${recipe.id}`;
 
 let ideas: Promise<Recipe[]> | undefined;
 
@@ -27,8 +33,28 @@ export const getRecipeIdeas = (): Promise<Recipe[]> => {
   return ideas;
 };
 
-/** Spoonacular ids are numbers. Recipes people upload get a random id with letters. */
-export const isUploadedId = (id: number | string) => !/^\d+$/.test(String(id));
+
+/** Recipes of one kind, such as { type: 'dessert' }. */
+export const loadCategory = async (category: { type?: string; diet?: string }): Promise<Recipe[]> =>
+  (await fetchRecipeApi('/recipes/complexSearch', { number: 24, addRecipeInformation: true, ...category })).results.map(toRecipe);
+
+/** Recipes like one you saved: the same kind of meal, or about the same time to make. */
+export const getSuggestions = async (saved: Recipe[]): Promise<Recipe[]> => {
+  const liked = saved[Math.floor(Math.random() * saved.length)];
+  const minutes = Number(liked.readyInMinutes) || 30;
+  const data = await fetchRecipeApi('/recipes/complexSearch', {
+    number: 10,
+    addRecipeInformation: true,
+    ...(liked.mealType && !isUploadedId(liked.id)
+      ? { type: liked.mealType.split(',')[0] }
+      : { minReadyInMinutes: Math.max(minutes - 10, 1), maxReadyInMinutes: minutes + 10 }),
+  });
+  const known = new Set(saved.map((r) => String(r.id)));
+  return data.results
+    .map(toRecipe)
+    .filter((r: Recipe) => !known.has(String(r.id)))
+    .map((r: Recipe) => ({ ...r, reason: 'MealType', favoriteTitle: liked.title }));
+};
 
 /** "35 min, serves 4" */
 export const recipeFacts = (r: { readyInMinutes?: any; servings?: any }) =>
@@ -104,7 +130,7 @@ export const useRecipeActions = () => {
     const save = !isFavorite(recipe.id);
     try {
       const uploaded = isUploadedId(recipe.id);
-      const uploaderId = uploaded ? await findUploader(recipe) : undefined;
+      const uploaderId = uploaded && save ? await findUploader(recipe) : undefined;
       if (save) {
         const { id, title, image, servings, readyInMinutes, spoonacularScore, mealType, diets } = recipe;
         await addFavorite({
@@ -120,14 +146,6 @@ export const useRecipeActions = () => {
         });
       } else {
         await removeFavorite(recipe.id);
-      }
-      if (uploaderId) {
-        const ref = doc(firestore, 'users', uploaderId, 'uploadedRecipes', String(recipe.id));
-        await runTransaction(firestore, async (transaction) => {
-          const current = await transaction.get(ref);
-          if (!current.exists()) return;
-          transaction.update(ref, { likes: Math.max(0, Number(current.data().likes || 0) + (save ? 1 : -1)) });
-        });
       }
       return save;
     } catch (error) {

@@ -7,7 +7,7 @@ const FavoriteScreen = () => (
     title="Saved recipes"
     recipes={useFavorites().favorites}
     emptyTitle="Nothing saved yet"
-    emptyMessage="Tap the heart on any recipe to keep it here."
+    emptyMessage="Tap Save on any recipe to keep it here."
   />
 );
 

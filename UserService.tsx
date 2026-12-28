@@ -1,6 +1,6 @@
 import { addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
-import { User } from './types';
+import { CardRecipe, User } from './types';
 
 export type Person = { uid: string; username: string; followersCount: number };
 
@@ -67,3 +67,27 @@ export const sendMessage = (otherId: string, text: string, recipe?: SharedRecipe
     createdAt: serverTimestamp(),
     ...(recipe ? { recipe } : {}),
   });
+
+const sharedAt = (recipe: any) => recipe.createdAt?.toMillis?.() ?? 0;
+
+/** Everything other people have shared, newest first, plus who you follow and who you could. */
+export const loadShared = async (): Promise<{ recipes: CardRecipe[]; cooks: Person[]; following: string[] }> => {
+  const myId = auth.currentUser?.uid ?? '';
+  const others = (await getDocs(collection(firestore, 'users'))).docs.filter((user) => user.id !== myId);
+  const perUser = await Promise.all(
+    others.map(async (user) => {
+      const recipes = await getDocs(collection(firestore, 'users', user.id, 'uploadedRecipes'));
+      return recipes.docs.map((recipe) => ({
+        ...(recipe.data() as CardRecipe),
+        id: recipe.id,
+        uploaderId: user.id,
+        uploaderUsername: user.data().username || 'Unknown cook',
+      }));
+    })
+  );
+  return {
+    recipes: perUser.flat().sort((a, b) => sharedAt(b) - sharedAt(a)),
+    cooks: getCooks(others),
+    following: others.filter((user) => (user.data().followers ?? []).includes(myId)).map((user) => user.id),
+  };
+};

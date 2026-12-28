@@ -99,7 +99,7 @@ const ProfileScreen = () => {
           )}
           <RecipeGrid recipes={list} onRemove={section === 'history' ? (recipe) => removeHistory(recipe.id) : undefined} />
           {list.length === 0 && (
-            section === 'favorites' ? <Notice title="Nothing saved yet" message="Tap the heart on any recipe to keep it here." action="Find a recipe" onPress={findRecipe} />
+            section === 'favorites' ? <Notice title="Nothing saved yet" message="Tap Save on any recipe to keep it here." action="Find a recipe" onPress={findRecipe} />
             : section === 'history' ? <Notice title="No history yet" message="Recipes you open show up here so you can find them again." action="Find a recipe" onPress={findRecipe} />
             : failed ? <Notice title="Couldn't load your recipes" message="Check your connection and try again." action="Try again" onPress={load} />
             : !uploads ? <Loading />

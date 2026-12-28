@@ -37,6 +37,20 @@ export const useComments = (recipeId: string | number) => {
   return { comments, failed };
 };
 
+/** How many comments a recipe has. Leave out the recipe to skip looking. */
+export const useCommentCount = (recipeId?: string | number) => {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (recipeId === undefined) return;
+    return onSnapshot(
+      query(commentsOf(recipeId), orderBy('createdAt', 'desc'), limit(100)),
+      (snapshot) => setCount(snapshot.size),
+      () => {} // The comments panel says so if they can't load
+    );
+  }, [recipeId]);
+  return count;
+};
+
 const timeAgo = (date: Date) => {
   const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
   if (minutes < 1) return 'just now';
@@ -52,9 +66,11 @@ type Props = ReturnType<typeof useComments> & {
   /** The signed-in person shared this recipe, so they can remove any comment on it. */
   isMine: boolean;
   onClose: () => void;
+  /** Inside a panel that has its own heading. */
+  embedded?: boolean;
 };
 
-const Comments = ({ recipeId, isMine, comments, failed, onClose }: Props) => {
+const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded }: Props) => {
   const navigation = useNavigation<any>();
   const { bottom } = useSafeAreaInsets();
   const [names, setNames] = useState<Record<string, string>>({});
@@ -104,10 +120,12 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose }: Props) => {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.top}>
-        <T v="h2" style={{ flex: 1 }}>Comments</T>
-        <IconButton icon="close" label="Close comments" onPress={onClose} />
-      </View>
+      {!embedded && (
+        <View style={styles.top}>
+          <T v="h2" style={{ flex: 1 }}>Comments</T>
+          <IconButton icon="close" label="Close comments" onPress={onClose} />
+        </View>
+      )}
       <FlatList
         data={failed ? [] : comments ?? []}
         keyExtractor={(comment) => comment.id}
@@ -181,7 +199,7 @@ const styles = StyleSheet.create({
   comment: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
   write: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderTopColor: colors.petal },
   sheet: {
-    height: '75%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', backgroundColor: colors.white,
+    height: '75%', width: '100%', maxWidth: 620, alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', backgroundColor: colors.white,
     boxShadow: '0 -6px 30px rgba(52, 20, 58, 0.3)',
   },
 });

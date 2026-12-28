@@ -14,6 +14,14 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    // A like count may only move by one, together with your own like being added or removed
+    function toggledLike(recipeId, before) {
+      let like = /databases/$(database)/documents/users/$(request.auth.uid)/likes/$(recipeId);
+      let change = request.resource.data.likes - before;
+      return (change == 1 && !exists(like) && existsAfter(like))
+        || (change == -1 && exists(like) && !existsAfter(like));
+    }
+
     match /users/{userId} {
       // Following someone adds you to their followers, and nobody else
       function onlyMyFollow() {
@@ -30,15 +38,11 @@ service cloud.firestore {
         || (signedIn() && !isMe(userId) && onlyMyFollow());
 
       match /uploadedRecipes/{recipeId} {
-        // Liking a recipe moves its count by one
-        function onlyOneLike() {
-          let change = request.resource.data.likes - resource.data.get('likes', 0);
-          return changed().hasOnly(['likes']) && request.resource.data.likes >= 0 && change >= -1 && change <= 1;
-        }
-
         allow read: if signedIn();
-        allow create, delete: if isMe(userId);
-        allow update: if isMe(userId) || (signedIn() && onlyOneLike());
+        allow create: if isMe(userId) && request.resource.data.get('likes', 0) == 0;
+        allow delete: if isMe(userId);
+        allow update: if (isMe(userId) && !changed().hasAny(['likes']))
+          || (signedIn() && changed().hasOnly(['likes']) && toggledLike(recipeId, resource.data.get('likes', 0)));
       }
 
       // Saved recipes show on your profile, but only you can change them
@@ -47,6 +51,9 @@ service cloud.firestore {
         allow write: if isMe(userId);
       }
 
+      match /likes/{recipeId} {
+        allow read, write: if isMe(userId);
+      }
       match /history/{recipeId} {
         allow read, write: if isMe(userId);
       }
@@ -56,6 +63,13 @@ service cloud.firestore {
       match /uploads/{recipeId} {
         allow read, write: if isMe(userId);
       }
+    }
+
+    // How many people like each Spoonacular recipe
+    match /recipes/{recipeId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['likes']) && toggledLike(recipeId, 0);
+      allow update: if signedIn() && changed().hasOnly(['likes']) && toggledLike(recipeId, resource.data.likes);
     }
 
     // Comments on any recipe. You can delete your own, and any on a recipe you shared.
