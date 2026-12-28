@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { 
     Text, TextInput, View, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, ImageBackground, ScrollView 
 } from 'react-native';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, User } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, User } from 'firebase/auth';
 import { collection, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { FontAwesome5 } from '@expo/vector-icons';
@@ -17,10 +17,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
     const [password, setPassword] = useState<string>('');
     const [username, setUsername] = useState<string>('');
     const [isSignUp, setIsSignUp] = useState<boolean>(false);
-    const [error, setError] = useState<string>('');
+    const [popup, setPopup] = useState<{ title: string; message: string } | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [showPassword, setShowPassword] = useState<boolean>(false);
-    const [showErrorPopup, setShowErrorPopup] = useState<boolean>(false);
 
     // ✅ Friendly error messages mapping
     const formatErrorMessage = (errorCode: string): string => {
@@ -33,10 +32,19 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
             case "auth/invalid-credential":
             case "auth/wrong-password":
-                return "The email or password you entered is incorrect.";
+                return "That email and password don't match a CookMate account. Check both, or tap Forgot password to set a new one.";
 
             case "auth/user-not-found":
                 return "No account found with this email.";
+
+            case "auth/weak-password":
+                return "Use a password with at least 6 characters.";
+
+            case "auth/too-many-requests":
+                return "Too many attempts. Wait a few minutes, or reset your password.";
+
+            case "auth/network-request-failed":
+                return "Can't reach CookMate. Check your internet connection and try again.";
 
             case "auth/email-already-in-use":
                 return "An account with this email already exists.";
@@ -47,7 +55,6 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
     };
 
     const handleLogin = async () => {
-        setError('');
         setIsLoading(true);
 
         try {
@@ -73,7 +80,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                     throw new Error('Username already exists');
                 }
 
-                userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
 
                 const user = userCredential.user;
 
@@ -85,7 +92,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
                 setUsername('');
             } else {
-                userCredential = await signInWithEmailAndPassword(auth, email, password);
+                userCredential = await signInWithEmailAndPassword(auth, email.trim(), password);
             }
 
             const loggedInUser = userCredential.user;
@@ -99,8 +106,21 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
             // ✅ Convert Firebase error to user-friendly message
             const readableMessage = err.code ? formatErrorMessage(err.code) : err.message;
-            setError(readableMessage);
-            setShowErrorPopup(true);
+            setPopup({ title: isSignUp ? "Couldn't create your account" : "Couldn't log in", message: readableMessage });
+        }
+    };
+
+    const handleForgotPassword = async () => {
+        if (!email.trim()) {
+            setPopup({ title: 'Enter your email first', message: "Type your email above, then tap Forgot password and we'll send you a reset link." });
+            return;
+        }
+        try {
+            await sendPasswordResetEmail(auth, email.trim());
+            // Firebase doesn't say whether the account exists, so neither do we
+            setPopup({ title: 'Check your email', message: `If ${email.trim()} has a CookMate account, a link to set a new password is on its way. Check your spam folder too.` });
+        } catch (err: any) {
+            setPopup({ title: "Couldn't send the reset link", message: formatErrorMessage(err.code) });
         }
     };
 
@@ -168,6 +188,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
                 {!isLoading && (
                     <>
+                        {!isSignUp && (
+                            <TouchableOpacity style={styles.forgotButton} onPress={handleForgotPassword} accessibilityRole="button">
+                                <Text style={styles.forgotText}>Forgot password?</Text>
+                            </TouchableOpacity>
+                        )}
                         <TouchableOpacity style={styles.button} onPress={handleLogin}>
                             <Text style={styles.buttonText}>{isSignUp ? 'Register' : 'Login'}</Text>
                         </TouchableOpacity>
@@ -175,7 +200,6 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                             style={[styles.button, styles.secondaryButton]}
                             onPress={() => {
                                 setIsSignUp(!isSignUp);
-                                setError('');
                             }}
                         >
                             <Text style={styles.buttonText}>
@@ -189,19 +213,14 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                     <ActivityIndicator size="large" color="#6200EE" style={{ marginTop: 20 }} />
                 )}
 
-                {/* ✅ Error Popup Modal */}
-                <Modal visible={showErrorPopup} transparent animationType="fade">
+                <Modal visible={popup !== null} transparent animationType="fade" onRequestClose={() => setPopup(null)}>
                     <View style={styles.modalContainer}>
                         <View style={styles.modalContent}>
-                            <TouchableOpacity 
-                                style={styles.closeButton} 
-                                onPress={() => setShowErrorPopup(false)}
-                            >
-                                <FontAwesome5 name="times" size={20} color="#fff" />
+                            <Text style={styles.modalTitle}>{popup?.title}</Text>
+                            <Text style={styles.modalText}>{popup?.message}</Text>
+                            <TouchableOpacity style={styles.modalButton} onPress={() => setPopup(null)} accessibilityRole="button">
+                                <Text style={styles.buttonText}>OK</Text>
                             </TouchableOpacity>
-
-                            <Text style={styles.modalTitle}>Error</Text>
-                            <Text style={styles.modalText}>{error}</Text>
                         </View>
                     </View>
                 </Modal>
@@ -336,36 +355,43 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(0,0,0,0.5)',
     },
     modalContent: {
-        width: '80%',
-        maxWidth: 400,
+        width: '85%',
+        maxWidth: 380,
         backgroundColor: '#fff',
-        padding: 20,
-        borderRadius: 10,
-        alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.3,
-        shadowRadius: 5,
-        elevation: 5,
+        padding: 24,
+        borderRadius: 12,
     },
     modalTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        marginBottom: 10,
-        color: '#e61010',
+        marginBottom: 8,
+        color: '#222',
     },
     modalText: {
         fontSize: 16,
-        textAlign: 'center',
-        marginBottom: 10,
+        lineHeight: 23,
+        color: '#444',
+        marginBottom: 20,
     },
-    closeButton: {
-        position: 'absolute',
-        top: 10,
-        right: 10,
-        padding: 10,
-        backgroundColor: '#e61010',
-        borderRadius: 20,
+    modalButton: {
+        backgroundColor: '#6200EE',
+        paddingVertical: 12,
+        paddingHorizontal: 28,
+        borderRadius: 5,
+        alignSelf: 'flex-end',
+    },
+    forgotButton: {
+        alignSelf: 'flex-end',
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
+        paddingVertical: 6,
+        paddingHorizontal: 10,
+        borderRadius: 5,
+        marginTop: -8,
+        marginBottom: 14,
+    },
+    forgotText: {
+        color: '#6200EE',
+        fontWeight: 'bold',
     },
 });
 
