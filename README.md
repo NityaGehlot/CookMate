@@ -37,5 +37,8 @@ npm install
 npm run web
 ```
 
+Recipes come through a small server in `backend/` that keeps the Spoonacular key private. To run it or
+put it online, see [docs/hosting.md](docs/hosting.md).
+
 Every push to `main` publishes the web app through GitHub Actions
 (`.github/workflows/deploy-pages.yml`).

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, TextInput, TouchableOpacity, Text, ActivityIndicator, StyleSheet, } from 'react-native';
 import { Recipe } from './types';
+import { fetchRecipeApi } from './recipeApi';
 
 interface SearchRecipeProps {
-  apiKey?: string; // Optional for search-only mode
   onResults?: (recipes: Recipe[]) => void;
   onSearchOnly?: (query: string) => void; // 👈 New optional prop
   mealType?: string;
@@ -15,7 +15,6 @@ interface SearchRecipeProps {
 }
 
 const SearchRecipe: React.FC<SearchRecipeProps> = ({
-  apiKey,
   onResults,
   onSearchOnly,
   mealType = '',
@@ -28,21 +27,19 @@ const SearchRecipe: React.FC<SearchRecipeProps> = ({
   const [recipeName, setRecipeName] = useState('');
 
   const fetchRecipes = async () => {
-    if (!recipeName.trim() || !apiKey || !onResults) return;
+    if (!recipeName.trim() || !onResults) return;
 
     setIsLoading(true);
     setErrorMessage('');
 
     try {
-      let url = `https://api.spoonacular.com/recipes/complexSearch?query=${recipeName}&addRecipeInformation=true&number=2&apiKey=${apiKey}`;
-
-      if (mealType) url += `&type=${mealType}`;
-      if (diet) url += `&diet=${diet}`;
-
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Failed to fetch recipes');
-
-      const data = await response.json();
+      const data = await fetchRecipeApi('/recipes/complexSearch', {
+        query: recipeName,
+        addRecipeInformation: true,
+        number: 2,
+        type: mealType,
+        diet,
+      });
 
       const filtered = data.results.filter((recipe: any) => {
         const prepTime = recipe.readyInMinutes || 0;

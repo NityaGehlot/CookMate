@@ -4,7 +4,7 @@ import { GoogleMap, LoadScript, Marker } from '@react-google-maps/api';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
-const GOOGLE_API_KEY = 'AIzaSyDDMJDDAypzma7dXTHsxXcddKr838jLatg'; // Replace this with your actual key
+const GOOGLE_API_KEY = 'AIzaSyDDMJDDAypzma7dXTHsxXcddKr838jLatg'; // Visible to anyone by design: restrict it to this site (docs/hosting.md)
 
 const GroceryMapScreen = () => {
   const navigation = useNavigation();

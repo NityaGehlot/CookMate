@@ -1,0 +1,17 @@
+# Render Blueprint for CookMate's backend (see docs/hosting.md). Free plan only.
+services:
+  - type: web
+    name: cookmate-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      # Render asks for this value during setup. Never write it in this repository.
+      - key: SPOONACULAR_API_KEY
+        sync: false
+      - key: NODE_VERSION
+        value: "22"

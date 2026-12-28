@@ -3,11 +3,11 @@ import {
 View, Text, Image, ActivityIndicator, StyleSheet,ScrollView, TouchableOpacity, Dimensions, Platform} from 'react-native';
 import { RouteProp, useRoute, useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from './types';
+import { fetchRecipeApi } from './recipeApi';
 
 type RecipeDetailRouteProp = RouteProp<RootStackParamList, 'RecipeDetail'>;
 
 const { width, height } = Dimensions.get('window');
-const apiKey = "ae6b4818c01e4fa09997785861271df2";
 
 const RecipeDetailScreen: React.FC = () => {
     const route = useRoute<RecipeDetailRouteProp>();
@@ -21,11 +21,7 @@ const RecipeDetailScreen: React.FC = () => {
     useEffect(() => {
         const fetchRecipeDetails = async () => {
             try {
-                const url = `https://api.spoonacular.com/recipes/${id}/information?apiKey=${apiKey}`;
-                const response = await fetch(url);
-                if (!response.ok) throw new Error("Failed to fetch recipe details");
-
-                const data = await response.json();
+                const data = await fetchRecipeApi(`/recipes/${id}/information`);
                 setRecipe(data);
             } catch {
                 setErrorMessage("Failed to fetch details. Please try again.");

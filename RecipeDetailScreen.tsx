@@ -9,15 +9,10 @@ import BackButton from './BackButton';
 import { Modal, Pressable, FlatList } from 'react-native';
 import { addIngredientsToGroceryList } from './firebase';
 import { useFavorites } from './FavoritesContext';
+import { fetchRecipeApi } from './recipeApi';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
 type RecipeDetailRouteProp = RouteProp<RootStackParamList, 'RecipeDetail'>;
-
-// const apiKey = "ae6b4818c01e4fa09997785861271df2"; //- nityagehlot@gmail.com
-
-const apiKey = "a7e351c906eb4b989618dddd5c7b1b4e"; // - gehlotnitya7@gmail.com
-
-// const apiKey = "059c682c94e64f6994efde62755e710d"; // - gehlot7058@students.d211.org
 
 const RecipeDetailScreen: React.FC = () => {
     const route = useRoute<RecipeDetailRouteProp>();
@@ -66,10 +61,7 @@ const RecipeDetailScreen: React.FC = () => {
                     }
                 } else {
                     // Fetch Spoonacular recipe details using API
-                    const url = `https://api.spoonacular.com/recipes/${id}/information?apiKey=${apiKey}`;
-                    const response = await fetch(url);
-                    if (!response.ok) throw new Error("Failed to fetch recipe details");
-                    const data = await response.json();
+                    const data = await fetchRecipeApi(`/recipes/${id}/information`);
                     setRecipe(data);
 
                     // Add to history context

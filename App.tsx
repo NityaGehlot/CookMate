@@ -25,6 +25,7 @@ import FollowersFollowingScreen from './FollowersFollowingScreen';
 import MessagesScreen from './MessagesScreen';
 import MessageScreen from './MessageScreen';
 import GroceryMapScreen from './GroceryMapScreen';
+import { wakeRecipeApi } from './recipeApi';
 
 
 const Stack = createStackNavigator();
@@ -37,6 +38,7 @@ export default function App() {
     const [isSideMenuVisible, setIsSideMenuVisible] = useState(false);
 
     useEffect(() => {
+        wakeRecipeApi();
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
             setUser(currentUser);
         });

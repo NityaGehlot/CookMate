@@ -15,12 +15,7 @@ import { Recipe } from './types';
 import FilterModal from './FilterModal';
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Search'>;
 import SearchRecipe from './SearchRecipe';
-
-// const apiKey = "ae6b4818c01e4fa09997785861271df2"; //- nityagehlot@gmail.com
-
-// const apiKey = "7906ac3812cc4942afde8c15c4937630"; // - gehlotnitya7@gmail.com
-
-const apiKey = "059c682c94e64f6994efde62755e710d"; // - gehlot7058@students.d211.org
+import { fetchRecipeApi } from './recipeApi';
 
 
 const HomeScreen: React.FC = () => {
@@ -56,27 +51,19 @@ const HomeScreen: React.FC = () => {
       const minReadyInMinutes = Math.max(referenceRecipe.readyInMinutes - prepTimeRange, 1);
       const maxReadyInMinutes = referenceRecipe.readyInMinutes + prepTimeRange;
     
-      const sameServingsURL = `https://api.spoonacular.com/recipes/complexSearch?number=10&minServings=${minServings}&maxServings=${maxServings}&addRecipeInformation=true&apiKey=${apiKey}`;
-      const samePrepTimeURL = `https://api.spoonacular.com/recipes/complexSearch?number=10&minReadyInMinutes=${minReadyInMinutes}&maxReadyInMinutes=${maxReadyInMinutes}&addRecipeInformation=true&apiKey=${apiKey}`;
-      const sameMealTypeURL = referenceRecipe.mealType
-        ? `https://api.spoonacular.com/recipes/complexSearch?number=1&type=${encodeURIComponent(referenceRecipe.mealType)}&addRecipeInformation=true&apiKey=${apiKey}`
-        : null;
-    
       const pickRandom = (array: any[], count: number) => {
         const shuffled = array.sort(() => 0.5 - Math.random());
         return shuffled.slice(0, count);
       };
     
       try {
-        const [servingsRes, prepTimeRes, mealTypeRes] = await Promise.all([
-          fetch(sameServingsURL),
-          fetch(samePrepTimeURL),
-          sameMealTypeURL ? fetch(sameMealTypeURL) : Promise.resolve({ json: async () => ({ results: [] }) }),
+        const [servingsData, prepTimeData, mealTypeData] = await Promise.all([
+          fetchRecipeApi('/recipes/complexSearch', { number: 10, minServings, maxServings, addRecipeInformation: true }),
+          fetchRecipeApi('/recipes/complexSearch', { number: 10, minReadyInMinutes, maxReadyInMinutes, addRecipeInformation: true }),
+          referenceRecipe.mealType
+            ? fetchRecipeApi('/recipes/complexSearch', { number: 1, type: referenceRecipe.mealType, addRecipeInformation: true })
+            : { results: [] },
         ]);
-    
-        const servingsData = await servingsRes.json();
-        const prepTimeData = await prepTimeRes.json();
-        const mealTypeData = await mealTypeRes.json();
     
         // Convert to flat list of recipes
         const allServings = (servingsData.results || []).map((r: any) => r.id);
@@ -152,8 +139,7 @@ const HomeScreen: React.FC = () => {
 
     const fetchRandomRecipes = async () => {
         try {
-            const response = await fetch(`https://api.spoonacular.com/recipes/random?number=1&apiKey=${apiKey}`);
-            const data = await response.json();
+            const data = await fetchRecipeApi('/recipes/random', { number: 1 });
 
             const formatted = data.recipes.map((recipe: any) => ({
                 id: recipe.id,
@@ -232,11 +218,12 @@ const HomeScreen: React.FC = () => {
       const maxAttempts = 5;
     
       while (!newRecipe && attempts < maxAttempts) {
-        const url = `https://api.spoonacular.com/recipes/complexSearch?number=1&type=${encodeURIComponent(referenceRecipe.mealType)}&addRecipeInformation=true&apiKey=${apiKey}`;
-        
         try {
-          const res = await fetch(url);
-          const data = await res.json();
+          const data = await fetchRecipeApi('/recipes/complexSearch', {
+            number: 1,
+            type: referenceRecipe.mealType,
+            addRecipeInformation: true,
+          });
     
           const candidate = data.results?.[0];
           if (!candidate) break;
@@ -283,8 +270,7 @@ const HomeScreen: React.FC = () => {
     
     
     const fetchRandomReplacementRecipe = async (currentList: Recipe[]) => {
-      const res = await fetch(`https://api.spoonacular.com/recipes/random?number=1&apiKey=${apiKey}`);
-      const data = await res.json();
+      const data = await fetchRecipeApi('/recipes/random', { number: 1 });
       const recipe = data.recipes?.[0];
     
       return {
@@ -311,7 +297,6 @@ const HomeScreen: React.FC = () => {
       <View style={styles.searchFilterContainer}>
           {/* Search Bar */}
           <SearchRecipe
-            apiKey={apiKey}
             onResults={setRecipes}
             mealType={mealType}
             diet={diet}
