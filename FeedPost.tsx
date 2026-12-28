@@ -74,7 +74,7 @@ const FeedPost = ({ recipe, width, height, beside, active, onComment, following,
         <View style={[StyleSheet.absoluteFill, styles.shade]} />
 
         <Pressable accessibilityLabel={`Photo of ${recipe.title}`} tabIndex={-1} onPress={tapPhoto}>
-          <Photo uri={recipe.image} style={{ width, height: photoHeight, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }} />
+          <Photo uri={recipe.image} title={recipe.title} style={{ width, height: photoHeight, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }} />
           <View style={[styles.topShade, { pointerEvents: 'none' }]} />
           <Animated.View style={[styles.burst, { opacity: heart, transform: [{ scale: heart }], pointerEvents: 'none' }]}>
             <Ionicons name="heart" size={130} color={colors.coral} />

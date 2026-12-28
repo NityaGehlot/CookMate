@@ -31,7 +31,7 @@ const RecipeCard = ({ recipe, onRemove }: Props) => {
         style={({ pressed }) => pressed && { opacity: 0.7 }}
       >
         <View>
-          <Photo uri={recipe.image} style={styles.photo} />
+          <Photo uri={recipe.image} title={recipe.title} style={styles.photo} />
           <View style={styles.badges}>
             {likes > 0 && <Badge icon="heart" text={String(likes)} label={`${likes} ${likes === 1 ? 'like' : 'likes'}`} />}
             {minutes > 0 && <Badge icon="time-outline" text={`${minutes} min`} />}
@@ -74,7 +74,7 @@ export const RecipeLine = ({ recipe }: { recipe: Recipe }) => {
       onPress={() => open(recipe)}
       style={({ pressed }) => [styles.line, pressed && { opacity: 0.6 }]}
     >
-      <Plate uri={recipe.image} size={60} />
+      <Plate uri={recipe.image} title={recipe.title} size={60} />
       <View style={{ flex: 1 }}>
         <T v="strong" numberOfLines={2}>{recipe.title}</T>
         <T v="meta" color={colors.mute}>{recipeFacts(recipe)}</T>

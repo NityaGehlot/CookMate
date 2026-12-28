@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, serverTimestamp } from 'firebase/firestore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,9 +68,11 @@ type Props = ReturnType<typeof useComments> & {
   onClose: () => void;
   /** Inside a panel that has its own heading. */
   embedded?: boolean;
+  /** Goes up each time someone asks to write a comment. */
+  writeRequests?: number;
 };
 
-const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded }: Props) => {
+const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded, writeRequests = 0 }: Props) => {
   const navigation = useNavigation<any>();
   const { bottom } = useSafeAreaInsets();
   const [names, setNames] = useState<Record<string, string>>({});
@@ -78,6 +80,9 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded }: Pro
   const [deleting, setDeleting] = useState<string>(); // the comment being asked about
   const [problem, setProblem] = useState('');
   const myId = auth.currentUser?.uid;
+
+  const field = useRef<TextInput>(null);
+  useEffect(() => { if (writeRequests) field.current?.focus(); }, [writeRequests]);
 
   const authors = [...new Set(comments?.map(({ authorId }) => authorId))].sort().join();
   useEffect(() => {
@@ -126,16 +131,11 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded }: Pro
           <IconButton icon="close" label="Close comments" onPress={onClose} />
         </View>
       )}
-      <FlatList
-        data={failed ? [] : comments ?? []}
-        keyExtractor={(comment) => comment.id}
-        keyboardShouldPersistTaps="handled"
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }}
-        renderItem={({ item }) => {
+      <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }}>
+        {!failed && comments?.length ? comments.map((item) => {
           const name = names[item.authorId] ?? '';
           return (
-            <View style={styles.comment}>
+            <View key={item.id} style={styles.comment}>
               <Pressable accessibilityRole="link" accessibilityLabel={`${name || 'This cook'}'s profile`} onPress={() => openProfile(item.authorId)}>
                 <Avatar name={name} size={38} />
               </Pressable>
@@ -154,16 +154,16 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded }: Pro
               )}
             </View>
           );
-        }}
-        ListEmptyComponent={
+        }) : (
           failed ? <Notice title="Couldn't load comments" message="Check your connection, then open this recipe again." />
             : !comments ? <Loading />
             : <Notice title="No comments yet" message="Made it? Say how it turned out, or what you'd change." />
-        }
-      />
+        )}
+      </ScrollView>
       <View style={[styles.write, { paddingBottom: bottom + 16 }]}>
         {problem !== '' && <T v="meta" color={colors.danger} accessibilityLiveRegion="polite" style={{ marginBottom: 8 }}>{problem}</T>}
         <Field
+          ref={field}
           placeholder="Add a comment"
           value={text}
           onChangeText={setText}

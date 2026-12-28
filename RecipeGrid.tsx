@@ -42,10 +42,10 @@ export const RecipeGrid = ({ recipes, rows, onRemove }: GridProps) => {
 };
 
 /** Ideas under a page's own content. Shows nothing if recipes aren't available. */
-export const MoreToCook = ({ title = 'More to cook', skip, rows = 2, style }: {
-  title?: string; skip?: number | string; rows?: number; style?: StyleProp<ViewStyle>;
+export const MoreToCook = ({ title = 'More to cook', first = [], skip, rows = 2, style }: {
+  title?: string; /** Shown before the ideas. */ first?: CardRecipe[]; skip?: number | string; rows?: number; style?: StyleProp<ViewStyle>;
 }) => {
-  const ideas = useRecipeIdeas().filter((recipe) => String(recipe.id) !== String(skip));
+  const ideas = [...first, ...useRecipeIdeas()].filter((recipe) => String(recipe.id) !== String(skip));
   if (!ideas.length) return null;
   return (
     <View style={[{ marginTop: 40 }, style]}>

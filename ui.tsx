@@ -5,6 +5,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { dishPicture } from './dish';
+import Tablecloth from './Tablecloth';
 import { colors, fonts } from './theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -79,7 +81,8 @@ export const IconButton = ({ icon, label, onPress, color = colors.aubergine, bac
   </Pressable>
 );
 
-type FieldProps = TextInputProps & { label?: string; dark?: boolean; right?: React.ReactNode; left?: IconName; fieldColor?: string };
+type FieldProps = TextInputProps & {
+  ref?: React.Ref<TextInput>; label?: string; dark?: boolean; right?: React.ReactNode; left?: IconName; fieldColor?: string };
 
 /** A text field. `label` shows above it; without one the placeholder names it. */
 export const Field = ({ label, dark, right, left, fieldColor, style, multiline, ...props }: FieldProps) => {
@@ -116,9 +119,16 @@ const sized = (uri: string, size: number) =>
   size > 200 ? uri.replace(/-\d+x\d+(\.\w+)$/, '-636x393$1') : uri;
 
 /** A dish photo that fills whatever shape it's given. */
-export const Photo = ({ uri, style }: { uri?: string; style?: any }) => {
+export const Photo = ({ uri, title, style }: { uri?: string; title?: string; style?: any }) => {
   const [failed, setFailed] = useState<string>();
   if (!uri || failed === uri) {
+    if (title) {
+      return (
+        <Tablecloth title={title} check={22} style={style}>
+          {(width, height) => <Plate title={title} size={Math.min(width, height) * 0.68} />}
+        </Tablecloth>
+      );
+    }
     return (
       <View style={[styles.emptyPlate, style]}>
         <Ionicons name="restaurant-outline" size={40} color={colors.mute} />
@@ -137,9 +147,17 @@ export const Photo = ({ uri, style }: { uri?: string; style?: any }) => {
 };
 
 /** CookMate's signature: the main dish on a page is shown on a round plate. */
-export const Plate = ({ uri, size, style }: { uri?: string; size: number; style?: any }) => {
+export const Plate = ({ uri, title, size, style }: { uri?: string; title?: string; size: number; style?: any }) => {
   const [failed, setFailed] = useState<string>();
   const shape = { width: size, height: size, borderRadius: size / 2 };
+  if ((!uri || failed === uri) && title) {
+    return (
+      <View style={[shape, styles.dish, style]}>
+        <View style={[StyleSheet.absoluteFill, { margin: size * 0.1, borderRadius: size / 2, borderWidth: Math.max(1, size * 0.008), borderColor: colors.line }]} />
+        <Text aria-hidden style={{ fontSize: size * 0.42, lineHeight: size * 0.54 }}>{dishPicture(title)}</Text>
+      </View>
+    );
+  }
   if (!uri || failed === uri) {
     return (
       <View style={[shape, styles.emptyPlate, style]}>
@@ -286,6 +304,7 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 14, paddingLeft: 14, paddingRight: 4, borderWidth: 2, borderColor: 'transparent' },
   input: { flex: 1, minWidth: 0, minHeight: 44, fontFamily: fonts.body, fontSize: 16, paddingHorizontal: 4, outlineStyle: 'none' as any },
   multiline: { minHeight: 130, paddingVertical: 14, textAlignVertical: 'top' },
+  dish: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, boxShadow: '0 6px 18px rgba(52, 20, 58, 0.22)' },
   emptyPlate: { backgroundColor: colors.petal, alignItems: 'center', justifyContent: 'center' },
   avatar: { backgroundColor: colors.petal, alignItems: 'center', justifyContent: 'center' },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
