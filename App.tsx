@@ -18,7 +18,7 @@ import { HistoryProvider } from './HistoryContext';
 import { ThemeProvider } from './ThemeContext';
 import { DialogHost } from './Dialog';
 import { NavigationBar } from './Navigation';
-import { colors, useWide } from './theme';
+import { colors } from './theme';
 import LoginScreen from './LoginScreen';
 import HomeScreen from './HomeScreen';
 import ExploreScreen from './ExploreScreen';
@@ -37,21 +37,18 @@ import MessageScreen from './MessageScreen';
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
-const Tabs = () => {
-  const wide = useWide();
-  return (
-    <Tab.Navigator
-      initialRouteName="Home"
-      tabBar={(props) => <NavigationBar {...props} />}
-      screenOptions={{ headerShown: false, tabBarPosition: wide ? 'left' : 'bottom' }}
-    >
-      <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Explore" component={ExploreScreen} />
-      <Tab.Screen name="Groceries" component={GroceryListScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
-    </Tab.Navigator>
-  );
-};
+const Tabs = () => (
+  <Tab.Navigator
+    initialRouteName="Home"
+    tabBar={(props) => <NavigationBar {...props} />}
+    screenOptions={{ headerShown: false }}
+  >
+    <Tab.Screen name="Home" component={HomeScreen} />
+    <Tab.Screen name="Explore" component={ExploreScreen} />
+    <Tab.Screen name="Groceries" component={GroceryListScreen} />
+    <Tab.Screen name="Profile" component={ProfileScreen} />
+  </Tab.Navigator>
+);
 
 /** What the browser tab says after "CookMate". Screens not listed just say "CookMate". */
 const pageTitles: Record<string, string> = {

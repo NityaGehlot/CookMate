@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { collection, getDocs } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import RecipeCard from './RecipeCard';
-import { Button, Header, Loading, Notice, page, screen } from './ui';
+import { Header, Loading, Notice, page, screen } from './ui';
 import { Recipe } from './types';
 
 /** Recipes other CookMate people have shared. */
@@ -39,7 +39,7 @@ const ExploreScreen = () => {
 
   return (
     <View style={screen}>
-      <Header title="Explore" right={<Button label="Share yours" kind="quiet" onPress={() => navigation.navigate('UploadRecipeScreen')} />} />
+      <Header title="Explore" />
       <FlatList
         data={uploads ?? []}
         keyExtractor={(item) => `${item.uploaderId}-${item.id}`}

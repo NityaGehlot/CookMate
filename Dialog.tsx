@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Button, T } from './ui';
-import { colors, useWide } from './theme';
+import { colors } from './theme';
 
 type Action = { label: string; kind?: 'primary' | 'quiet' | 'danger'; onPress?: () => void };
 type DialogContent = { title: string; message: string; actions?: Action[] };
@@ -20,7 +20,6 @@ export const showToast = (message: string, action?: ToastContent['action']) => o
 export const DialogHost = () => {
   const [dialog, setDialog] = useState<DialogContent | null>(null);
   const [toast, setToast] = useState<ToastContent | null>(null);
-  const wide = useWide();
 
   useEffect(() => {
     openDialog = setDialog;
@@ -64,7 +63,7 @@ export const DialogHost = () => {
         </Modal>
       )}
       {toast && (
-        <View style={[styles.toastArea, { bottom: wide ? 32 : 96 }]} pointerEvents="box-none">
+        <View style={styles.toastArea} pointerEvents="box-none">
           <View style={styles.toast} accessibilityLiveRegion="polite" role={Platform.OS === 'web' ? 'status' : undefined}>
             <T v="strong" color={colors.white} style={{ flex: 1 }}>{toast.message}</T>
             {toast.action && (
@@ -98,7 +97,7 @@ const styles = StyleSheet.create({
   message: { marginTop: 6, marginBottom: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   action: { flexGrow: 1, flexBasis: 130, paddingHorizontal: 10 },
-  toastArea: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
+  toastArea: { position: 'absolute', left: 16, right: 16, bottom: 96, alignItems: 'center' },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',

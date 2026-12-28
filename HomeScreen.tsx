@@ -117,7 +117,7 @@ const HomeScreen = () => {
     setSearching(false);
   };
 
-  const plate = wide ? Math.min((width - 230) * 0.44, 620) : Math.min(width * 0.8, 340);
+  const plate = wide ? Math.min(width * 0.42, 620) : Math.min(width * 0.8, 340);
   const gutter = wide ? 48 : 22;
   const size = pick ? titleSize(pick.title, wide) : 0;
 
@@ -131,17 +131,20 @@ const HomeScreen = () => {
             style={wide ? { position: 'absolute', right: 28, top: -50 } : { position: 'absolute', right: -plate * 0.34, top: top + 92 }}
           />
         )}
-        <View style={{ maxWidth: 520 }}>
-          <SearchRecipe
-            placeholder="Search recipes"
-            text={text}
-            setText={setText}
-            filters={filters}
-            setFilters={setFilters}
-            onSearch={search}
-            onClear={clearSearch}
-            fieldColor={colors.white}
-          />
+        <View style={wide ? styles.top : undefined}>
+          {wide && <T v="h1" color={colors.white}>CookMate</T>}
+          <View style={wide && { flex: 1 }}>
+            <SearchRecipe
+              placeholder="Search recipes"
+              text={text}
+              setText={setText}
+              filters={filters}
+              setFilters={setFilters}
+              onSearch={search}
+              onClear={clearSearch}
+              fieldColor={colors.white}
+            />
+          </View>
         </View>
 
         {results === null && (
@@ -217,6 +220,7 @@ const RecipeGrid = ({ recipes, wide, onSaved }: { recipes: Recipe[]; wide: boole
 
 const styles = StyleSheet.create({
   hero: { overflow: 'hidden', backgroundColor: colors.beet, paddingBottom: 26 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 28, width: '54%', maxWidth: 720 },
   pick: { justifyContent: 'flex-end' },
   grid: { marginTop: 6 },
 });

@@ -20,5 +20,5 @@ export const fonts = {
   strong: 'NunitoSans_700Bold',
 };
 
-/** True when there's room for the side menu and wider layouts. */
+/** True when there's room for wider layouts. */
 export const useWide = () => useWindowDimensions().width >= 900;
