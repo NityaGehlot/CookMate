@@ -1,127 +1,106 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, Image, TouchableOpacity, View, Modal } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Image, View } from 'react-native';
+import { useFonts } from 'expo-font';
+import { Gabarito_700Bold } from '@expo-google-fonts/gabarito/700Bold';
+import { Gabarito_800ExtraBold } from '@expo-google-fonts/gabarito/800ExtraBold';
+import { NunitoSans_500Medium } from '@expo-google-fonts/nunito-sans/500Medium';
+import { NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans/700Bold';
+import { Ionicons } from '@expo/vector-icons';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth } from './firebase';
-import LoginScreen from './LoginScreen';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import HomeScreen from './HomeScreen';
-import SideMenu from './SideMenu';
-import ProfileScreen from './ProfileScreen';
-import GroceryListScreen from './GroceryListScreen';
-import HistoryScreen from './HistoryScreen'; 
-import ExploreScreen from './ExploreScreen';
-import { ThemeProvider } from './ThemeContext'; 
-import FavoriteScreen from './FavoriteScreen';
-import RecipeDetailScreen from './RecipeDetailScreen';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { auth } from './firebase';
+import { wakeRecipeApi } from './recipeApi';
 import { FavoritesProvider } from './FavoritesContext';
 import { HistoryProvider } from './HistoryContext';
+import { ThemeProvider } from './ThemeContext';
+import { DialogHost } from './Dialog';
+import { NavigationBar } from './Navigation';
+import { colors, useWide } from './theme';
+import LoginScreen from './LoginScreen';
+import HomeScreen from './HomeScreen';
+import ExploreScreen from './ExploreScreen';
+import GroceryListScreen from './GroceryListScreen';
+import ProfileScreen from './ProfileScreen';
+import FavoriteScreen from './FavoriteScreen';
+import HistoryScreen from './HistoryScreen';
+import RecipeDetailScreen from './RecipeDetailScreen';
 import UploadRecipeScreen from './UploadRecipeScreen';
 import SearchUserScreen from './SearchUserScreen';
 import UserProfileScreen from './UserProfileScreen';
 import FollowersFollowingScreen from './FollowersFollowingScreen';
 import MessagesScreen from './MessagesScreen';
 import MessageScreen from './MessageScreen';
-import GroceryMapScreen from './GroceryMapScreen';
-import { wakeRecipeApi } from './recipeApi';
-
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
+const Tabs = () => {
+  const wide = useWide();
+  return (
+    <Tab.Navigator
+      initialRouteName="Home"
+      tabBar={(props) => <NavigationBar {...props} />}
+      screenOptions={{ headerShown: false, tabBarPosition: wide ? 'left' : 'bottom' }}
+    >
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Explore" component={ExploreScreen} />
+      <Tab.Screen name="Groceries" component={GroceryListScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
+    </Tab.Navigator>
+  );
+};
 
+/** What the browser tab says after "CookMate". Screens not listed just say "CookMate". */
+const pageTitles: Record<string, string> = {
+  Explore: 'Explore',
+  Groceries: 'Groceries',
+  Profile: 'Profile',
+  RecipeDetail: 'Recipe',
+  Favorite: 'Saved recipes',
+  History: 'History',
+  UploadRecipeScreen: 'Share a recipe',
+  MessagesScreen: 'Messages',
+};
 
 export default function App() {
-    const [user, setUser] = useState<User | null>(null);
-    const [isSideMenuVisible, setIsSideMenuVisible] = useState(false);
+  // undefined until Firebase has checked whether someone is already logged in
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [fontsLoaded, fontError] = useFonts({
+    Gabarito_700Bold, Gabarito_800ExtraBold, NunitoSans_500Medium, NunitoSans_700Bold, ...Ionicons.font,
+  });
 
-    useEffect(() => {
-        wakeRecipeApi();
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-            setUser(currentUser);
-        });
-        return () => unsubscribe();
-    }, []);
+  useEffect(() => {
+    wakeRecipeApi();
+    return onAuthStateChanged(auth, setUser);
+  }, []);
 
-    const handleLogout = () => {
-        auth.signOut().then(() => {
-            setUser(null);
-        }).catch((error) => {
-            console.error('Error signing out:', error);
-        });
-    };
-
+  if (user === undefined || (!fontsLoaded && !fontError)) {
     return (
-        <ThemeProvider>
-          <FavoritesProvider> 
-            <HistoryProvider>
-            <NavigationContainer>
-              <Stack.Navigator
-                screenOptions={{
-                  headerShown: false,
-                  cardStyle: { flex: 1, backgroundColor: '#fff' },
-                }}
-              >
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white }}>
+        <Image source={require('./assets/images/CookMateLogo.png')} style={{ width: 97, height: 110 }} resizeMode="contain" />
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <FavoritesProvider>
+          <HistoryProvider>
+            <NavigationContainer
+              documentTitle={{
+                formatter: (_, route) => (route && pageTitles[route.name] ? `CookMate: ${pageTitles[route.name]}` : 'CookMate'),
+              }}
+            >
+              <Stack.Navigator screenOptions={{ headerShown: false, cardStyle: { flex: 1, backgroundColor: colors.white } }}>
                 {!user ? (
-                  <Stack.Screen name="Login">
-                    {(props) => <LoginScreen {...props} onLogin={() => setUser(auth.currentUser)} />}
-                  </Stack.Screen>
+                  <Stack.Screen name="Login" component={LoginScreen} />
                 ) : (
                   <>
-                    {/* Main app screens */}
-                    <Stack.Screen name="Main">
-                      {({ navigation }) => (
-                        <>
-                          <Tab.Navigator
-                            screenOptions={({ route }) => ({
-                              tabBarIcon: ({ color, size }) => {
-                                let iconSource;
-                                if (route.name === 'CookMate') {
-                                  iconSource = require('./assets/images/CookMateLogo.png');
-                                } else if (route.name === 'Profile') {
-                                  iconSource = require('./assets/images/account.png');
-                                } else if (route.name === 'Grocery List') {
-                                  iconSource = require('./assets/images/groceryList.png');
-                                } else if (route.name === 'Explore') {
-                                  iconSource = require('./assets/images/explore.png');
-                                }
-                                return <Image source={iconSource} style={{ width: size, height: size, tintColor: color }} />;
-                              },
-                              tabBarActiveTintColor: '#6200EE',
-                              tabBarInactiveTintColor: 'gray',
-                              headerRight: () => (
-                                <TouchableOpacity onPress={() => setIsSideMenuVisible(true)} style={styles.imageButton}>
-                                  <Image source={require('./assets/images/sidemenu.png')} style={styles.image} />
-                                </TouchableOpacity>
-                              ),
-                            })}
-                          >
-                            <Tab.Screen name="Explore" component={ExploreScreen} />
-                            <Tab.Screen name="CookMate" component={HomeScreen} />
-                            <Tab.Screen name="Profile" component={ProfileScreen} />
-                            <Tab.Screen name="Grocery List" component={GroceryListScreen} />
-                          </Tab.Navigator>
-      
-                          <Modal
-                            visible={isSideMenuVisible}
-                            transparent
-                            animationType="slide"
-                            onRequestClose={() => setIsSideMenuVisible(false)}
-                          >
-                            <View style={styles.modalBackground}>
-                              <SideMenu 
-                                navigation={navigation} 
-                                onClose={() => setIsSideMenuVisible(false)} 
-                                onLogout={handleLogout} 
-                              />
-                            </View>
-                          </Modal>
-                        </>
-                      )}
-                    </Stack.Screen>
-      
+                    <Stack.Screen name="Main" component={Tabs} />
                     <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
                     <Stack.Screen name="Favorite" component={FavoriteScreen} />
                     <Stack.Screen name="History" component={HistoryScreen} />
@@ -131,33 +110,14 @@ export default function App() {
                     <Stack.Screen name="FollowersFollowingScreen" component={FollowersFollowingScreen} />
                     <Stack.Screen name="MessagesScreen" component={MessagesScreen} />
                     <Stack.Screen name="MessageScreen" component={MessageScreen} />
-                    <Stack.Screen name="GroceryMap" component={GroceryMapScreen} />
                   </>
                 )}
               </Stack.Navigator>
             </NavigationContainer>
-            </HistoryProvider>
-          </FavoritesProvider>
-        </ThemeProvider>
-      );
-      
+            <DialogHost />
+          </HistoryProvider>
+        </FavoritesProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
 }
-
-const styles = StyleSheet.create({
-    imageButton: {
-        padding: 10, 
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    image: {
-        width: 30,
-        height: 30,
-        resizeMode: 'contain',
-    },
-    modalBackground: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)', 
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-});

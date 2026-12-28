@@ -1,122 +1,60 @@
-import React, { useState, useEffect } from 'react';
-import { View, TextInput, TouchableOpacity, Text, ActivityIndicator, StyleSheet, } from 'react-native';
-import { Recipe } from './types';
-import { fetchRecipeApi } from './recipeApi';
+import React, { useState } from 'react';
+import { View } from 'react-native';
+import FilterModal from './FilterModal';
+import { Field, IconButton } from './ui';
+import { colors } from './theme';
+import { countFilters, Filters } from './recipes';
 
-interface SearchRecipeProps {
-  onResults?: (recipes: Recipe[]) => void;
-  onSearchOnly?: (query: string) => void; // 👈 New optional prop
-  mealType?: string;
-  diet?: string;
-  prepTimeRange?: number[];
-  servingsRange?: number[];
-  setIsLoading?: (loading: boolean) => void;
-  setErrorMessage?: (message: string) => void;
-}
-
-const SearchRecipe: React.FC<SearchRecipeProps> = ({
-  onResults,
-  onSearchOnly,
-  mealType = '',
-  diet = '',
-  prepTimeRange = [0, 120],
-  servingsRange = [1, 10],
-  setIsLoading = () => {},
-  setErrorMessage = () => {},
-}) => {
-  const [recipeName, setRecipeName] = useState('');
-
-  const fetchRecipes = async () => {
-    if (!recipeName.trim() || !onResults) return;
-
-    setIsLoading(true);
-    setErrorMessage('');
-
-    try {
-      const data = await fetchRecipeApi('/recipes/complexSearch', {
-        query: recipeName,
-        addRecipeInformation: true,
-        number: 2,
-        type: mealType,
-        diet,
-      });
-
-      const filtered = data.results.filter((recipe: any) => {
-        const prepTime = recipe.readyInMinutes || 0;
-        const servings = recipe.servings || 0;
-
-        const isWithinPrepTime = prepTime >= prepTimeRange[0] && prepTime <= prepTimeRange[1];
-        const isWithinServings = servings >= servingsRange[0] && servings <= servingsRange[1];
-
-        return isWithinPrepTime && isWithinServings;
-      });
-
-      const formatted: Recipe[] = filtered.map((recipe: any) => ({
-        id: recipe.id,
-        title: recipe.title,
-        image: recipe.image,
-        servings: recipe.servings || 'N/A',
-        readyInMinutes: recipe.readyInMinutes || 'N/A',
-        spoonacularScore: recipe.spoonacularScore?.toString().substring(0, 5) || 'N/A',
-        mealType: recipe.mealType || 'N/A',
-        diet: recipe.diets?.[0] || 'N/A',
-      }));
-
-      onResults(formatted);
-      console.log('API Results:', data.results.length);
-
-    } catch (error) {
-      setErrorMessage('Failed to fetch recipes. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleInputChange = (text: string) => {
-    setRecipeName(text);
-    if (onSearchOnly) {
-      onSearchOnly(text); // 👈 Immediately pass to parent for filtering
-    }
-  };
-
-  return (
-    <View style={styles.container}>
-      <TextInput
-        style={styles.input}
-        placeholder="Enter Recipe Name"
-        value={recipeName}
-        onChangeText={handleInputChange}
-      />
-      {!onSearchOnly && (
-        <TouchableOpacity style={styles.button} onPress={fetchRecipes}>
-          <Text style={styles.buttonText}>Search Recipes</Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  );
+type Props = {
+  placeholder: string;
+  text: string;
+  setText: (text: string) => void;
+  filters: Filters;
+  setFilters: (filters: Filters) => void;
+  /** Called on Enter, and when the filters close. Leave out for lists that filter as you type. */
+  onSearch?: () => void;
+  onClear?: () => void;
+  fieldColor?: string;
 };
 
-const styles = StyleSheet.create({
-  container: { 
-    marginVertical: 10, 
-    width: 1350,
-  },
-  input: {
-    borderWidth: 3,
-    borderColor: '#6200EE',
-    backgroundColor: 'white',
-    padding: 10,
-    borderRadius: 5,
-    marginBottom: 10,
-    width: '100%',  // Makes the search bar take up full width of its container
-  },
-  button: {
-    backgroundColor: '#6200EE',
-    padding: 10,
-    borderRadius: 5,
-    alignItems: 'center',
-  },
-  buttonText: { color: '#fff', fontWeight: 'bold' },
-});
+/** The search field with its filters, used on Home, Saved and History. */
+const SearchRecipe = ({ placeholder, text, setText, filters, setFilters, onSearch, onClear, fieldColor }: Props) => {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const active = countFilters(filters);
+
+  return (
+    <>
+      <Field
+        placeholder={placeholder}
+        value={text}
+        onChangeText={setText}
+        onSubmitEditing={onSearch}
+        returnKeyType="search"
+        left="search"
+        fieldColor={fieldColor}
+        right={
+          <View style={{ flexDirection: 'row' }}>
+            {(text !== '' || (onClear && active > 0)) && (
+              <IconButton icon="close" label="Clear search" color={colors.mute} onPress={() => { setText(''); onClear?.(); }} />
+            )}
+            <IconButton
+              icon={active ? 'options' : 'options-outline'}
+              label={active ? `Filters, ${active} on` : 'Filters'}
+              color={active ? colors.white : colors.beet}
+              background={active ? colors.beet : undefined}
+              onPress={() => setFiltersOpen(true)}
+            />
+          </View>
+        }
+      />
+      <FilterModal
+        visible={filtersOpen}
+        filters={filters}
+        setFilters={setFilters}
+        onClose={() => { setFiltersOpen(false); onSearch?.(); }}
+      />
+    </>
+  );
+};
 
 export default SearchRecipe;

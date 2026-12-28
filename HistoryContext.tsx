@@ -7,8 +7,8 @@ import { Recipe } from './types'; // Correct shared type
 type HistoryContextType = {
   history: Recipe[];
   addToHistory: (recipe: Recipe) => void;
-  removeHistory: (recipeId: number) => void;
-  isInHistory: (recipeId: number) => boolean;
+  removeHistory: (recipeId: number | string) => void;
+  isInHistory: (recipeId: number | string) => boolean;
 };
 
 export const HistoryContext = createContext<HistoryContextType>({
@@ -51,6 +51,7 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
         readyInMinutes: data.readyInMinutes,
         spoonacularScore: data.spoonacularScore,
         mealType: data.mealType,
+        diets: data.diets ?? [],
         timestamp: data.timestamp,
         servings: data.servings ?? 1, // Ensure default value for servings
       } as unknown as Recipe;
@@ -66,25 +67,25 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
     const ref = doc(firestore, 'users', userId, 'history', recipe.id.toString());
     await setDoc(ref, recipe); // Save recipe to Firestore history
     setHistory(prev => {
-      const alreadyExists = prev.some(r => r.id === recipe.id); // Check if already in history
+      const alreadyExists = prev.some(r => String(r.id) === String(recipe.id)); // Check if already in history
       if (alreadyExists) return prev; // Do not add again if already in history
       return [recipe, ...prev]; // Add new recipe to history state
     });
   };
 
   // Remove a recipe from history
-  const removeHistory = async (recipeId: number) => {
+  const removeHistory = async (recipeId: number | string) => {
     if (!userId) return; // Ensure user is logged in
 
     const ref = doc(firestore, 'users', userId, 'history', recipeId.toString());
     await deleteDoc(ref); // Delete recipe from Firestore history
-    setHistory(prev => prev.filter(r => r.id !== recipeId)); // Remove from local state
+    setHistory(prev => prev.filter(r => String(r.id) !== String(recipeId))); // Remove from local state
     loadHistory(userId!); // Re-fetch the history to ensure synchronization with Firestore
   };
 
   // Check if a recipe is in history
-  const isInHistory = (recipeId: number) => {
-    return history.some(r => r.id === recipeId); // Check if the recipe is in history
+  const isInHistory = (recipeId: number | string) => {
+    return history.some(r => String(r.id) === String(recipeId)); // Check if the recipe is in history
   };
 
   return (

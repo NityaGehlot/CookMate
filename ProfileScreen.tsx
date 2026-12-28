@@ -1,314 +1,120 @@
-import React, { useContext, useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialIcons';
-import { getDoc, getDocs, collection, doc } from 'firebase/firestore';
+import React, { useCallback, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { auth, firestore } from './firebase';
+import { useFavorites } from './FavoritesContext';
+import { useHistory } from './HistoryContext';
 import RecipeCard from './RecipeCard';
-import { FavoritesContext } from './FavoritesContext';
-import { HistoryContext } from './HistoryContext';
-import { firestore, auth } from './firebase';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
+import { showDialog } from './Dialog';
+import { ProfileTop } from './ProfileParts';
+import { Button, Header, IconButton, Loading, Notice, page, screen, Segments } from './ui';
+import { Recipe } from './types';
 
-type RootStackParamList = {
-  UploadRecipeScreen: undefined;
-  SearchUserScreen: undefined;
-  FollowersFollowingScreen: { followers: string[]; following: string[] };
-  MessagesScreen: undefined;
-};
-
-type ProfileScreenNavigationProp = StackNavigationProp<RootStackParamList, 'UploadRecipeScreen'>;
+type Section = 'uploads' | 'favorites' | 'history';
 
 const ProfileScreen = () => {
-  const [selectedSection, setSelectedSection] = useState<string>('uploads');
-  const { favorites, removeFavorite } = useContext(FavoritesContext);
-  const { history, removeHistory } = useContext(HistoryContext);
-  const [userUploads, setUserUploads] = useState<any[]>([]);
-  const [userData, setUserData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const navigation = useNavigation<ProfileScreenNavigationProp>();
-  const currentUser = auth.currentUser;
+  const navigation = useNavigation<any>();
+  const { favorites } = useFavorites();
+  const { history, removeHistory } = useHistory();
+  const [section, setSection] = useState<Section>('uploads');
+  const [me, setMe] = useState<any>(null);
+  const [uploads, setUploads] = useState<Recipe[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const user = auth.currentUser;
 
-  const handlePress = (section: string) => setSelectedSection(section);
-
-  const renderSectionContent = () => {
-    if (selectedSection === 'favorites') {
-      return (
-        <>
-          <Text style={styles.sectionHeader}>Your Favorite Recipes</Text>
-          {favorites.length === 0 ? (
-            <Text>No favorites yet.</Text>
-          ) : (
-            favorites.map((recipe, index) => (
-              <RecipeCard
-                key={`fav-${index}`}
-                recipe={recipe}
-                isFavoriteCard
-                isUploaded={false}
-                onRemove={() => removeFavorite(recipe.id)}
-              />
-            ))
-          )}
-        </>
-      );
+  const load = useCallback(async () => {
+    if (!user) return;
+    setFailed(false);
+    try {
+      const [profile, recipes] = await Promise.all([
+        getDoc(doc(firestore, 'users', user.uid)),
+        getDocs(collection(firestore, 'users', user.uid, 'uploadedRecipes')),
+      ]);
+      setMe(profile.data() ?? {});
+      setUploads(recipes.docs.map((recipe) => ({ ...(recipe.data() as Recipe), id: recipe.id, uploaderId: user.uid })));
+    } catch (error) {
+      console.error('Loading your profile failed:', error);
+      setFailed(true);
     }
+  }, [user]);
 
-    if (selectedSection === 'history') {
-      return (
-        <>
-          <Text style={styles.sectionHeader}>Recently Viewed Recipes</Text>
-          {history.length === 0 ? (
-            <Text>No recently viewed recipes.</Text>
-          ) : (
-            history.map((recipe, index) => (
-              <RecipeCard
-                key={`hist-${index}`}
-                recipe={recipe}
-                isUploaded={false}
-                isHistoryCard
-                onRemove={() => removeHistory(recipe.id)}
-              />
-            ))
-          )}
-        </>
-      );
-    }
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
-    if (selectedSection === 'uploads') {
-      return (
-        <>
-          <Text style={styles.sectionHeader}>Your Uploads</Text>
-          {userUploads.length === 0 ? (
-            <Text>No uploads yet.</Text>
-          ) : (
-            userUploads.map((recipe, index) => (
-              <RecipeCard
-                key={`upload-${index}`}
-                isUploaded
-                recipe={{ ...recipe, uploaderId: currentUser?.uid }}
-              />
-            ))
-          )}
-        </>
-      );
-    }
+  const followers: string[] = me?.followers ?? [];
+  const following: string[] = me?.following ?? [];
+  const showPeople = (show: 'followers' | 'following') =>
+    navigation.navigate('FollowersFollowingScreen', { followers, following, show });
 
-    return <Text style={styles.sectionHeader}>Select a category above</Text>;
-  };
+  const confirmLogOut = () =>
+    showDialog({
+      title: 'Log out of CookMate?',
+      message: 'Your recipes and groceries stay saved to your account.',
+      actions: [{ label: 'Stay', kind: 'quiet' }, { label: 'Log out', onPress: () => auth.signOut() }],
+    });
 
-  useFocusEffect(
-    useCallback(() => {
-      let isMounted = true;
-
-      const fetchUserData = async () => {
-        if (currentUser) {
-          try {
-            const userDocRef = doc(firestore, 'users', currentUser.uid);
-            const userDocSnap = await getDoc(userDocRef);
-            if (userDocSnap.exists() && isMounted) {
-              setUserData(userDocSnap.data());
-            }
-          } catch (error) {
-            console.error('Error fetching user data: ', error);
-          }
-        }
-      };
-
-      const fetchUserUploads = async () => {
-        if (currentUser) {
-          try {
-            const querySnapshot = await getDocs(collection(firestore, `users/${currentUser.uid}/uploadedRecipes`));
-            const recipes = querySnapshot.docs.map((doc) => ({
-              id: doc.id,
-              ...doc.data(),
-            }));
-            if (isMounted) setUserUploads(recipes);
-          } catch (error) {
-            console.error('Error fetching uploads: ', error);
-          }
-        }
-        if (isMounted) setLoading(false);
-      };
-
-      fetchUserData();
-      fetchUserUploads();
-
-      return () => {
-        isMounted = false;
-      };
-    }, [currentUser])
-  );
-
-  const handleFollowersFollowingPress = (type: 'followers' | 'following') => {
-    if (userData) {
-      navigation.navigate('FollowersFollowingScreen', {
-        followers: userData.followers,
-        following: userData.following,
-      });
-    }
-  };
-
-  const goToMessagesScreen = () => navigation.navigate('MessagesScreen');
-
-  if (loading) return <Text>Loading...</Text>;
+  const list = section === 'uploads' ? uploads ?? [] : section === 'favorites' ? favorites : history;
+  const upload = () => navigation.navigate('UploadRecipeScreen');
+  const findRecipe = () => navigation.navigate('Home');
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={goToMessagesScreen}>
-          <Icon name="message" size={26} color="black" style={styles.iconStyle} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => navigation.navigate('SearchUserScreen')}>
-          <Icon name="search" size={26} color="black" style={styles.iconStyle} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Profile Info */}
-      <View style={styles.profileSection}>
-        <View style={styles.profileCircle}>
-          {userData?.profilePicture ? (
-            <Image source={{ uri: userData.profilePicture }} style={styles.profileImage} />
-          ) : (
-            <Text style={styles.initials}>{currentUser?.email?.charAt(0).toUpperCase() || 'U'}</Text>
+    <View style={screen}>
+      <Header
+        title="Profile"
+        right={
+          <>
+            <IconButton icon="search" label="Find people" onPress={() => navigation.navigate('SearchUserScreen')} />
+            <IconButton icon="chatbubble-outline" label="Messages" onPress={() => navigation.navigate('MessagesScreen')} />
+            <IconButton icon="log-out-outline" label="Log out" onPress={confirmLogOut} />
+          </>
+        }
+      />
+      <ScrollView contentContainerStyle={[page, { paddingBottom: 40 }]}>
+        <ProfileTop
+          name={me?.username || user?.email?.split('@')[0] || 'You'}
+          picture={me?.profilePicture}
+          counts={[
+            { label: 'following', value: following.length, onPress: () => showPeople('following') },
+            { label: followers.length === 1 ? 'follower' : 'followers', value: followers.length, onPress: () => showPeople('followers') },
+            { label: 'shared', value: uploads?.length ?? 0 },
+          ]}
+        />
+        <Segments
+          value={section}
+          onChange={setSection}
+          options={[{ key: 'uploads', label: 'Shared' }, { key: 'favorites', label: 'Saved' }, { key: 'history', label: 'History' }]}
+        />
+        <View style={{ marginTop: 14 }}>
+          {section === 'uploads' && uploads && uploads.length > 0 && (
+            <Button label="Share a recipe" icon="add" kind="quiet" onPress={upload} style={{ marginBottom: 6 }} />
+          )}
+          {section !== 'uploads' && list.length > 0 && (
+            <Button
+              label="Search and filter"
+              icon="search"
+              kind="quiet"
+              onPress={() => navigation.navigate(section === 'favorites' ? 'Favorite' : 'History')}
+              style={{ marginBottom: 6 }}
+            />
+          )}
+          {list.map((recipe) => (
+            <RecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              onRemove={section === 'history' ? () => removeHistory(recipe.id) : undefined}
+            />
+          ))}
+          {list.length === 0 && (
+            section === 'favorites' ? <Notice title="Nothing saved yet" message="Tap the heart on any recipe to keep it here." action="Find a recipe" onPress={findRecipe} />
+            : section === 'history' ? <Notice title="No history yet" message="Recipes you open show up here so you can find them again." action="Find a recipe" onPress={findRecipe} />
+            : failed ? <Notice title="Couldn't load your recipes" message="Check your connection and try again." action="Try again" onPress={load} />
+            : !uploads ? <Loading />
+            : <Notice title="Share your first recipe" message="Recipes you share show up here and in Explore." action="Share a recipe" onPress={upload} />
           )}
         </View>
-
-        <Text style={styles.username}>{userData?.username || 'Loading...'}</Text>
-
-        <View style={styles.statsContainer}>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{userData?.following.length || 0}</Text>
-            <TouchableOpacity onPress={() => handleFollowersFollowingPress('following')}>
-              <Text style={styles.statLabel}>Following</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{userData?.followers.length || 0}</Text>
-            <TouchableOpacity onPress={() => handleFollowersFollowingPress('followers')}>
-              <Text style={styles.statLabel}>Followers</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{userUploads.length}</Text>
-            <Text style={styles.statLabel}>Posts</Text>
-          </View>
-        </View>
-
-        {/* Section Tabs */}
-        <View style={styles.sectionContainer}>
-          {[
-            { key: 'favorites', icon: 'favorite', label: 'Favorites', color: 'red' },
-            { key: 'uploads', icon: 'upload', label: 'Uploads', color: 'blue' },
-            { key: 'history', icon: 'history', label: 'History', color: 'black' },
-          ].map((item) => (
-            <TouchableOpacity
-              key={item.key}
-              style={[
-                styles.sectionItem,
-                selectedSection === item.key && styles.sectionItemSelected,
-              ]}
-              onPress={() => handlePress(item.key)}
-            >
-              <Icon name={item.icon} size={28} color={item.color} />
-              <Text style={styles.sectionLabel}>{item.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      {/* Scrollable Content */}
-      <View style={styles.scrollContainer}>
-        <ScrollView
-          contentContainerStyle={styles.contentContainer}
-          showsVerticalScrollIndicator={false}
-        >
-          {renderSectionContent()}
-        </ScrollView>
-      </View>
-
-      {/* Floating Upload Button — only shows for "uploads" section */}
-      {selectedSection === 'uploads' && (
-        <TouchableOpacity
-          style={styles.floatingButton}
-          onPress={() => navigation.navigate('UploadRecipeScreen')}
-        >
-          <Icon name="add" size={28} color="#fff" />
-        </TouchableOpacity>
-      )}
+      </ScrollView>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: 60, backgroundColor: '#f8f9fa' },
-  header: {
-    position: 'absolute',
-    top: 30,
-    right: 20,
-    zIndex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconStyle: { marginHorizontal: 8 },
-  profileSection: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderColor: '#eee',
-  },
-  profileCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#ccc',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  profileImage: { width: 80, height: 80, borderRadius: 40 },
-  initials: { fontSize: 24, fontWeight: 'bold', color: '#fff' },
-  username: { fontSize: 17, fontWeight: '600', marginTop: 4 },
-  statsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 6,
-  },
-  statItem: { width: 60, alignItems: 'center', marginHorizontal: 12 },
-  statNumber: { fontSize: 15, fontWeight: 'bold' },
-  statLabel: { fontSize: 11, color: '#555' },
-  sectionContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: 14,
-    width: '100%',
-    paddingHorizontal: 16,
-  },
-  sectionItem: { alignItems: 'center', flex: 1, paddingVertical: 3, borderRadius: 10 },
-  sectionItemSelected: { backgroundColor: '#e0e0e0' },
-  sectionLabel: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
-  scrollContainer: {
-    flex: 1.6, // slightly taller scroll area
-    paddingHorizontal: 16,
-    marginTop: 4,
-  },
-  contentContainer: { paddingBottom: 100 },
-  sectionHeader: { fontSize: 17, fontWeight: 'bold', marginBottom: 10 },
-  floatingButton: {
-    position: 'absolute',
-    bottom: 30,
-    alignSelf: 'center',
-    backgroundColor: '#007BFF',
-    borderRadius: 30,
-    width: 60,
-    height: 60,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 6,
-    zIndex: 10,
-  },
-});
 
 export default ProfileScreen;

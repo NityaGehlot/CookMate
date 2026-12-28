@@ -1,275 +1,75 @@
 import React from 'react';
-import { Modal, SafeAreaView, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import RNPickerSelect from 'react-native-picker-select';
-import MultiSlider from '@ptomasroos/react-native-multi-slider';
-import { Ionicons } from '@expo/vector-icons';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Chip, IconButton, T } from './ui';
+import { colors, useWide } from './theme';
+import { countFilters, Filters, noFilters, servingRanges } from './recipes';
 
-type FilterModalProps = {
-  visible: boolean;
-  onClose: () => void;
+const mealTypes = [
+  'breakfast', 'main course', 'side dish', 'salad', 'soup', 'appetizer', 'fingerfood', 'snack',
+  'bread', 'dessert', 'drink', 'beverage', 'sauce', 'marinade',
+];
+const diets = [
+  'vegetarian', 'vegan', 'gluten free', 'pescetarian', 'ketogenic', 'paleo', 'whole30', 'low fodmap',
+  'lacto-vegetarian', 'ovo-vegetarian',
+];
+const names: Record<string, string> = { fingerfood: 'Finger food', 'low fodmap': 'Low FODMAP' };
+const nameOf = (value: string) => names[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
 
-  mealType: string;
-  setMealType: (value: string) => void;
+type Props = { visible: boolean; onClose: () => void; filters: Filters; setFilters: (filters: Filters) => void };
 
-  diet: string;
-  setDiet: (value: string) => void;
+const FilterModal = ({ visible, onClose, filters, setFilters }: Props) => {
+  const wide = useWide();
 
-  prepTimeRange: number[];
-  setPrepTimeRange: (values: number[]) => void;
-
-  servingsRange: number[];
-  setServingsRange: (values: number[]) => void;
-};
-
-const FilterModal = ({
-  visible,
-  onClose,
-
-  mealType,
-  setMealType,
-
-  diet,
-  setDiet,
-
-  prepTimeRange,
-  setPrepTimeRange,
-
-  servingsRange,
-  setServingsRange,
-}: FilterModalProps) => {
-  
-  const resetFilters = () => {
-    setMealType(''); // Reset meal type to default value
-    setDiet(''); // Reset diet to default value
-    setPrepTimeRange([0, 240]); // Reset prep time range to default
-    setServingsRange([1, 20]); // Reset servings range to default
-  };
+  const group = <K extends keyof Filters>(title: string, key: K, options: { value: Filters[K]; label: string }[]) => (
+    <View style={{ marginTop: 22 }} role="radiogroup" aria-label={title}>
+      <T v="h3" style={{ marginBottom: 10 }}>{title}</T>
+      <View style={styles.chips}>
+        {options.map(({ value, label }) => (
+          <Chip key={label} label={label} on={filters[key] === value} onPress={() => setFilters({ ...filters, [key]: value })} />
+        ))}
+      </View>
+    </View>
+  );
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.modalContainer}>
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Filters</Text>
-          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-            <Ionicons name="close" size={28} color="#333" />
-          </TouchableOpacity>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.backdrop, wide && { justifyContent: 'center' }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close filters" tabIndex={-1} />
+        <View style={[styles.sheet, wide && { borderRadius: 22 }]} role="dialog" aria-label="Filters">
+          <View style={styles.top}>
+            <T v="h2" style={{ flex: 1 }}>Filters</T>
+            <IconButton icon="close" label="Close filters" onPress={onClose} />
+          </View>
+          <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+            {group('Ready in', 'maxMinutes', [
+              { value: 0, label: 'Any time' }, { value: 15, label: '15 min' }, { value: 30, label: '30 min' },
+              { value: 60, label: '1 hour' }, { value: 120, label: '2 hours' },
+            ])}
+            {group('Serves', 'servings', [
+              { value: '', label: 'Any number' }, ...Object.keys(servingRanges).map((value) => ({ value, label: value })),
+            ])}
+            {group('Meal', 'mealType', [{ value: '', label: 'Any meal' }, ...mealTypes.map((value) => ({ value, label: nameOf(value) }))])}
+            {group('Diet', 'diet', [{ value: '', label: 'Any diet' }, ...diets.map((value) => ({ value, label: nameOf(value) }))])}
+          </ScrollView>
+          <View style={styles.actions}>
+            <Button label="Clear all" kind="quiet" disabled={!countFilters(filters)} onPress={() => setFilters(noFilters)} style={{ flex: 1 }} />
+            <Button label="Show recipes" onPress={onClose} style={{ flex: 1 }} />
+          </View>
         </View>
-
-        <ScrollView contentContainerStyle={styles.modalScrollContent}>
-          {/* Meal Type */}
-          <Text style={styles.filterLabel}>Meal Type</Text>
-          <View style={styles.filterSection}>
-            <RNPickerSelect
-              onValueChange={setMealType}
-              value={mealType}
-              items={[
-                { label: 'Any', value: '' },
-                { label: 'Main Course', value: 'main course' },
-                { label: 'Side Dish', value: 'side dish' },
-                { label: 'Dessert', value: 'dessert' },
-                { label: 'Appetizer', value: 'appetizer' },
-                { label: 'Salad', value: 'salad' },
-                { label: 'Bread', value: 'bread' },
-                { label: 'Breakfast', value: 'breakfast' },
-                { label: 'Soup', value: 'soup' },
-                { label: 'Beverage', value: 'beverage' },
-                { label: 'Sauce', value: 'sauce' },
-                { label: 'Marinade', value: 'marinade' },
-                { label: 'Fingerfood', value: 'fingerfood' },
-                { label: 'Snack', value: 'snack' },
-                { label: 'Drink', value: 'drink' },
-              ]}
-              placeholder={{ label: 'Select Meal Type', value: '' }}
-              useNativeAndroidPickerStyle={false}
-              style={pickerSelectStyles}
-            />
-          </View>
-          <View style={styles.divider} />
-
-          {/* Diet */}
-          <Text style={styles.filterLabel}>Diet</Text>
-          <View style={styles.filterSection}>
-            <RNPickerSelect
-              onValueChange={setDiet}
-              value={diet}
-              items={[
-                { label: 'Any', value: '' },
-                { label: 'Gluten Free', value: 'Gluten Free' },
-                { label: 'Ketogenic', value: 'Ketogenic' },
-                { label: 'Vegetarian', value: 'Vegetarian' },
-                { label: 'Lacto-Vegetarian', value: 'Lacto-Vegetarian' },
-                { label: 'Ovo-Vegetarian', value: 'Ovo-Vegetarian' },
-                { label: 'Vegan', value: 'Vegan' },
-                { label: 'Pescetarian', value: 'Pescetarian' },
-                { label: 'Paleo', value: 'Paleo' },
-                { label: 'Low FODMAP', value: 'Low FODMAP' },
-                { label: 'Whole30', value: 'Whole30' },
-              ]}
-              placeholder={{ label: 'Select Diet Type', value: '' }}
-              useNativeAndroidPickerStyle={false}
-              style={pickerSelectStyles}
-            />
-          </View>
-          <View style={styles.divider} />
-
-          {/* Prep Time */}
-          <Text style={styles.filterLabel}>Prep Time (Minutes)</Text>
-          <View style={{ flex: 1, marginHorizontal: 20 }}>
-            <MultiSlider
-              values={prepTimeRange}
-              onValuesChange={setPrepTimeRange}
-              min={0}
-              max={240}
-              step={5}
-              allowOverlap={false}
-              snapped
-              selectedStyle={{ backgroundColor: '#9F4ACA' }}
-              unselectedStyle={{ backgroundColor: '#ccc' }}
-              markerStyle={{
-                backgroundColor: '#9F4ACA',
-                borderColor: '#9F4ACA',
-                borderWidth: 1.5,
-              }}
-            />
-          </View>
-
-          <Text style={styles.sliderLabel}>
-            {prepTimeRange[0]} - {prepTimeRange[1]} Minutes
-          </Text>
-          <View style={styles.divider} />
-
-          {/* Servings */}
-          <Text style={styles.filterLabel}>Servings</Text>
-          <View style={{ width: '100%', paddingHorizontal: 20 }}>
-          <MultiSlider
-            values={prepTimeRange}
-            onValuesChange={setServingsRange}
-            min={1}
-            max={20}
-            step={1}
-            allowOverlap={false}
-            snapped
-            selectedStyle={{ backgroundColor: '#9F4ACA' }}
-            unselectedStyle={{ backgroundColor: '#ccc' }}
-            markerStyle={{
-              backgroundColor: '#9F4ACA',
-              borderColor: '#9F4ACA',
-              borderWidth: 1.5,
-            }}
-          />
-        </View>
-
-          <Text style={styles.sliderLabel}>
-            {servingsRange[0]} - {servingsRange[1]} Servings
-          </Text>
-          <View style={styles.divider} />
-
-          {/* Buttons */}
-          <View style={styles.modalButtons}>
-            <TouchableOpacity style={styles.modalButton} onPress={onClose}>
-              <Text style={styles.modalButtonText}>Apply Filters</Text>
-            </TouchableOpacity>
-
-            {/* Reset Button */}
-            <TouchableOpacity style={styles.resetButton} onPress={resetFilters}>
-              <Text style={styles.modalButtonText}>Reset Filters</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 };
 
-export default FilterModal;
-
 const styles = StyleSheet.create({
-  modalContainer: {
-    flex: 1,
-    backgroundColor: '#fff',
+  backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(52, 20, 58, 0.6)' },
+  sheet: {
+    width: '100%', maxWidth: 560, maxHeight: '88%', padding: 22, backgroundColor: colors.white,
+    borderTopLeftRadius: 22, borderTopRightRadius: 22,
   },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-    backgroundColor: '#fff',
-    borderBottomWidth: 3,
-    borderColor: '#ddd',
-    zIndex: 10,
-  },
-  modalTitle: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginTop: 24,
-    marginBottom: 24,
-  },
-  closeButton: {
-    padding: 8,
-  },
-  modalScrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 40,
-  },
-  filterLabel: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 8,
-    marginTop: 16,
-  },
-  filterSection: {
-    marginBottom: 16,
-  },
-  sliderLabel: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 16,
-    marginTop: 8,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: 24,
-  },
-  modalButton: {
-    backgroundColor: '#9F4ACA',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-  },
-  resetButton: {
-    backgroundColor: 'red', 
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-  },
-  modalButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#9F4ACA',
-    marginVertical: 16,
-  },
+  top: { flexDirection: 'row', alignItems: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actions: { flexDirection: 'row', gap: 10, paddingTop: 14 },
 });
 
-const pickerSelectStyles = {
-  inputWeb: {
-    fontSize: 16,
-    paddingVertical: 14, // taller picker for web only
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    color: 'black',
-    paddingRight: 30,
-    marginBottom: 8,
-    width: 1400, // or adjust to your preference
-  },
-};
-
-
+export default FilterModal;

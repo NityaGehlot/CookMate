@@ -7,16 +7,16 @@ import { Recipe } from './types';
 type FavoritesContextType = {
   favorites: Recipe[];
   userId: string | null;
-  addFavorite: (recipe: Recipe) => void;
-  removeFavorite: (recipeId: number | string) => void;
+  addFavorite: (recipe: Recipe) => Promise<void>;
+  removeFavorite: (recipeId: number | string) => Promise<void>;
   isFavorite: (recipeId: number | string) => boolean;
 };
 
 export const FavoritesContext = createContext<FavoritesContextType>({
   favorites: [],
   userId: null,
-  addFavorite: () => {},
-  removeFavorite: () => {},
+  addFavorite: async () => {},
+  removeFavorite: async () => {},
   isFavorite: () => false,
 });
 

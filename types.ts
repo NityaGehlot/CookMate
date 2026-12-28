@@ -6,7 +6,6 @@ export type RootStackParamList = {
   Search: undefined;
   Favorites: undefined;
   History: undefined;
-  GroceryMap: undefined;
 
   // RecipeDetail: { id: string | number; isUploaded?: boolean; source?: string; };
 
@@ -15,6 +14,7 @@ export type RootStackParamList = {
   FollowersFollowing: {
     followers: string[];
     following: string[];
+    show?: 'followers' | 'following';
   };
 
   MessagesScreen: undefined;

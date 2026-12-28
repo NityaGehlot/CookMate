@@ -1,481 +1,266 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, ActivityIndicator, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
-import { RouteProp, useRoute, useNavigation } from '@react-navigation/native';
-import { Recipe, RootStackParamList } from './types';
-import { useHistory } from './HistoryContext';
-import { getFirestore, doc, getDoc, deleteDoc, runTransaction } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import BackButton from './BackButton';
-import { Modal, Pressable, FlatList } from 'react-native';
-import { addIngredientsToGroceryList } from './firebase';
-import { useFavorites } from './FavoritesContext';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { deleteDoc, doc, getDoc } from 'firebase/firestore';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { addIngredientsToGroceryList, auth, firestore } from './firebase';
 import { fetchRecipeApi } from './recipeApi';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import { useHistory } from './HistoryContext';
+import { showDialog, showToast } from './Dialog';
+import { Button, CheckRow, HeartButton, IconButton, Loading, Notice, page, Plate, screen, T, UserRow } from './ui';
+import { colors, fonts, useWide } from './theme';
+import { recipeFacts, toIngredients, toRecipe, toSteps, useRecipeActions } from './recipes';
+import { getFriends, Person, sendMessage } from './UserService';
+import { RootStackParamList } from './types';
 
-type RecipeDetailRouteProp = RouteProp<RootStackParamList, 'RecipeDetail'>;
+const RecipeDetailScreen = () => {
+  const { id, isUploaded = false, ownerId, recommendedReason, favoriteTitle } =
+    useRoute<RouteProp<RootStackParamList, 'RecipeDetail'>>().params;
+  const navigation = useNavigation<any>();
+  const [recipe, setRecipe] = useState<any>(null);
+  const [ownerName, setOwnerName] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [checked, setChecked] = useState<number[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [friends, setFriends] = useState<Person[] | null>(null);
+  const { addToHistory } = useHistory();
+  const { toggleSaved, isFavorite } = useRecipeActions();
+  const { top } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const wide = useWide();
 
-const RecipeDetailScreen: React.FC = () => {
-    const route = useRoute<RecipeDetailRouteProp>();
-    const navigation = useNavigation();
-    const { id, isUploaded = false, ownerId, recommendedReason, favoriteTitle } = route.params;
-    const [recipe, setRecipe] = useState<any>(null);
-    const [isLoading, setIsLoading] = useState<boolean>(true);
-    const [errorMessage, setErrorMessage] = useState<string>('');
-    const { addToHistory } = useHistory();
-    const { addFavorite, removeFavorite, isFavorite } = useFavorites();
-    const firestore = getFirestore();
-    const [isModalVisible, setModalVisible] = useState(false);
-    const [selectedIngredients, setSelectedIngredients] = useState<string[]>([]);
-    const currentUser = getAuth().currentUser;
-    const recipeOwnerId = ownerId || currentUser?.uid || null;
-    const canDeleteUploadedRecipe = Boolean(isUploaded && recipeOwnerId && currentUser?.uid === recipeOwnerId);
+  const myId = auth.currentUser?.uid;
+  const recipeOwnerId = isUploaded ? ownerId || myId : undefined;
+  const isMine = Boolean(recipeOwnerId && recipeOwnerId === myId);
 
-    useEffect(() => {
-        const fetchRecipeDetails = async () => {
-            try {
-                if (isUploaded) {
-                    // Fetch uploaded recipe from Firebase
-                    const user = getAuth().currentUser;
-                    const recipeOwnerId = ownerId || user?.uid;
-                    if (!recipeOwnerId) {
-                        throw new Error('Recipe owner is missing.');
-                    }
+  const load = async () => {
+    setFailed(false);
+    setRecipe(null);
+    try {
+      if (recipeOwnerId) {
+        const found = await getDoc(doc(firestore, 'users', recipeOwnerId, 'uploadedRecipes', String(id)));
+        if (!found.exists()) throw new Error('Uploaded recipe not found');
+        const data = found.data();
+        setRecipe({ ...data, readyInMinutes: Number(data.readyInMinutes ?? data.prepTime ?? 0) });
+        const owner = await getDoc(doc(firestore, 'users', recipeOwnerId)).catch(() => null);
+        setOwnerName(owner?.data()?.username || '');
+      } else {
+        const data = await fetchRecipeApi(`/recipes/${id}/information`);
+        setRecipe(data);
+        addToHistory(toRecipe(data));
+      }
+    } catch (error) {
+      console.error('Loading a recipe failed:', error);
+      setFailed(true);
+    }
+  };
 
-                    const docRef = doc(firestore, `users/${recipeOwnerId}/uploadedRecipes/${String(id)}`);
-                    const docSnap = await getDoc(docRef);
+  useEffect(() => { load(); }, [id]);
 
-                    if (docSnap.exists()) {
-                        const data = docSnap.data();
-                        const formattedRecipe = {
-                            title: data.title,
-                            servings: Number(data.servings ?? 0),
-                            readyInMinutes: Number(data.readyInMinutes ?? data.prepTime ?? 0),
-                            ingredients: data.ingredients || '',
-                            instructions: data.instructions || '',
-                            image: data.image || '',
-                            likes: Number(data.likes || 0),
-                        };
-                        setRecipe(formattedRecipe);
-                    } else {
-                        throw new Error('Uploaded recipe not found.');
-                    }
-                } else {
-                    // Fetch Spoonacular recipe details using API
-                    const data = await fetchRecipeApi(`/recipes/${id}/information`);
-                    setRecipe(data);
+  const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'));
 
-                    // Add to history context
-                    addToHistory({
-                        id: data.id,
-                        title: data.title,
-                        image: data.image,
-                        servings: data.servings,
-                        readyInMinutes: data.readyInMinutes,
-                        spoonacularScore: data.spoonacularScore.toString().substring(0, 5),
-                        mealType: data.diets.join(", ") || "N/A",
-                    });
-                }
-            } catch (error) {
-                console.error("Error fetching recipe details:", error);
-                setErrorMessage("Failed to fetch details. Please try again.");
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchRecipeDetails();
-    }, [id]);
-
-    if (isLoading) return <ActivityIndicator size="large" color="#6200EE" style={styles.loader} />;
-    if (errorMessage) return <Text style={styles.errorText}>{errorMessage}</Text>;
-    if (!recipe) return null;
-
-    const isRecipeFavorited = isFavorite(id);
-
-    const favoritePayload: Recipe = {
-        id,
-        title: recipe.title || 'Untitled',
-        image: recipe.image || '',
-        servings: Number(recipe.servings || 0),
-        readyInMinutes: Number(recipe.readyInMinutes || 0),
-        spoonacularScore: Number(recipe.spoonacularScore || 0),
-        mealType: recipe.mealType || (Array.isArray(recipe.diets) ? recipe.diets.join(', ') : 'Uploaded'),
-        isUploaded,
-        uploaderId: recipeOwnerId || undefined,
-        likes: recipe.likes || 0,
-    };
-
-    const updateUploadedRecipeLikes = async (shouldIncrement: boolean) => {
-        if (!isUploaded || !recipeOwnerId) return;
-
-        const recipeRef = doc(firestore, 'users', recipeOwnerId, 'uploadedRecipes', String(id));
-        await runTransaction(firestore, async (transaction) => {
-            const snapshot = await transaction.get(recipeRef);
-            if (!snapshot.exists()) return;
-
-            const currentLikes = Number(snapshot.data().likes || 0);
-            const nextLikes = shouldIncrement ? currentLikes + 1 : Math.max(0, currentLikes - 1);
-            transaction.update(recipeRef, { likes: nextLikes });
-            setRecipe((prev: any) => ({ ...prev, likes: nextLikes }));
-        });
-    };
-
-    const handleToggleLike = async () => {
-        try {
-            if (isRecipeFavorited) {
-                await removeFavorite(id);
-                await updateUploadedRecipeLikes(false);
-                return;
-            }
-
-            await addFavorite(favoritePayload);
-            await updateUploadedRecipeLikes(true);
-        } catch (error) {
-            console.error('Error toggling favorite/likes:', error);
-            Alert.alert('Error', 'Could not update like. Please try again.');
-        }
-    };
-
-    const handleDeleteUploadedRecipe = () => {
-        if (!canDeleteUploadedRecipe || !recipeOwnerId) return;
-
-        Alert.alert(
-            'Delete Recipe',
-            'Are you sure you want to permanently delete this recipe?',
-            [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            const recipeRef = doc(firestore, 'users', recipeOwnerId, 'uploadedRecipes', String(id));
-                            await deleteDoc(recipeRef);
-                            Alert.alert('Deleted', 'Recipe deleted permanently.');
-                            navigation.goBack();
-                        } catch (error) {
-                            console.error('Error deleting uploaded recipe:', error);
-                            Alert.alert('Error', 'Failed to delete recipe. Please try again.');
-                        }
-                    }
-                }
-            ]
-        );
-    };
-
-    const toggleIngredientSelection = (ingredient: string) => {
-        setSelectedIngredients(prev =>
-            prev.includes(ingredient)
-                ? prev.filter(i => i !== ingredient)
-                : [...prev, ingredient]
-        );
-    };
-
-    const handleAddToGroceryList = async (ingredients: string[]) => {
-        try {
-            const user = getAuth().currentUser;
-            if (!user) throw new Error("User not logged in");
-    
-            await addIngredientsToGroceryList(user.uid, ingredients);
-            setModalVisible(false);
-            Alert.alert("Ingredients Added", `You've added ${ingredients.length} ingredient(s) to your grocery list.`, [{ text: "OK" }]);
-        } catch (error) {
-            console.error("Failed to add to grocery list:", error);
-            Alert.alert("Error", "Failed to add ingredients. Please try again.");
-        }
-    };
-
+  if (!recipe) {
     return (
-        <ScrollView contentContainerStyle={styles.scrollViewContainer}>
-            <View style={styles.container}>
-                <BackButton />
-                <View style={styles.titleRow}>
-                    <Text style={styles.title}>{recipe.title}</Text>
-                    <TouchableOpacity style={styles.titleHeartButton} onPress={handleToggleLike}>
-                        <Ionicons
-                            name={isRecipeFavorited ? 'heart' : 'heart-outline'}
-                            size={30}
-                            color={isRecipeFavorited ? '#D32F2F' : '#666'}
-                        />
-                    </TouchableOpacity>
-                </View>
-                {isUploaded && <Text style={styles.recipeLikesText}>❤️ {recipe.likes || 0} likes</Text>}
-    
-                {recommendedReason && favoriteTitle && (
-                    <Text style={styles.recommendationText}>
-                        Recommended because it shares a similar {recommendedReason.toLowerCase()} with your favorite recipe "{favoriteTitle}".
-                    </Text>
-                )}
-    
-                <View style={styles.infoContainer}>
-                    <View style={styles.infoTextContainer}>
-                        <Text style={styles.info}>🍽 Servings: {recipe.servings}</Text>
-                        <Text style={styles.info}>⏳ Ready in: {recipe.readyInMinutes} mins</Text>
-                        {recipe.spoonacularScore && (
-                            <Text style={styles.info}>⭐ Score: {recipe.spoonacularScore.toString().substring(0, 5)}/100</Text>
-                        )}
-                    </View>
-                    {recipe.image && <Image source={{ uri: recipe.image }} style={styles.recipeImage} />}
-                </View>
-    
-                <Text style={styles.sectionTitle}>Ingredients:</Text>
-                <View style={styles.ingredientsContainer}>
-                    {isUploaded ? (
-                        <Text style={styles.ingredient}>{recipe.ingredients}</Text>
-                    ) : recipe.extendedIngredients ? (
-                        recipe.extendedIngredients.map((ing: any, index: number) => (
-                            <Text key={index} style={styles.ingredient}>• {ing.original}</Text>
-                        ))
-                    ) : (
-                        <Text style={styles.ingredient}>No ingredients listed.</Text>
-                    )}
-                </View>
-    
-                <TouchableOpacity
-                    style={styles.groceryButton}
-                    onPress={() => setModalVisible(true)}
-                >
-                    <Text style={styles.groceryButtonText}>Add Ingredients to Grocery List</Text>
-                </TouchableOpacity>
-    
-                <Text style={styles.sectionTitle}>Instructions:</Text>
-                <View style={styles.instructionsContainer}>
-                    <Text style={styles.instructions}>
-                        {recipe.instructions || "No instructions available."}
-                    </Text>
-                </View>
-
-                {canDeleteUploadedRecipe && (
-                    <TouchableOpacity style={styles.deleteButtonBottom} onPress={handleDeleteUploadedRecipe}>
-                        <Text style={styles.deleteButtonText}>Delete Recipe Forever</Text>
-                    </TouchableOpacity>
-                )}
-            </View>
-    
-            <Modal
-                visible={isModalVisible}
-                animationType="slide"
-                transparent={true}
-                onRequestClose={() => setModalVisible(false)}
-            >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>Select Ingredients</Text>
-                        <FlatList
-                            data={isUploaded ? recipe.ingredients.split('\n') : recipe.extendedIngredients.map((ing: any) => ing.original)}
-                            keyExtractor={(item, index) => index.toString()}
-                            renderItem={({ item }) => (
-                                <Pressable onPress={() => toggleIngredientSelection(item)} style={styles.ingredientRow}>
-                                    <Text style={styles.ingredientText}>
-                                        {selectedIngredients.includes(item) ? '✅' : '⬜️'} {item}
-                                    </Text>
-                                </Pressable>
-                            )}
-                        />
-                        <View style={styles.modalButtonsContainer}>
-                            <TouchableOpacity onPress={() => handleAddToGroceryList(selectedIngredients)} style={styles.modalButton}>
-                                <Text style={styles.modalButtonText}>Add Selected</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                onPress={() => {
-                                    const allIngredients = isUploaded
-                                        ? recipe.ingredients.split('\n')
-                                        : recipe.extendedIngredients.map((ing: any) => ing.original);
-                                    handleAddToGroceryList(allIngredients);
-                                }}
-                                style={styles.modalButton}
-                            >
-                                <Text style={styles.modalButtonText}>Add All</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalButton}>
-                                <Text style={styles.modalButtonText}>Cancel</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                </View>
-            </Modal>
-        </ScrollView>
+      <View style={[screen, { paddingTop: top + 22 }]}>
+        <View style={page}>
+          <View style={{ marginLeft: -10 }}><IconButton icon="chevron-back" label="Back" onPress={goBack} /></View>
+          {failed
+            ? <Notice title="Couldn't load this recipe" message="It may have been deleted, or recipes aren't available right now." action="Try again" onPress={load} />
+            : <Loading />}
+        </View>
+      </View>
     );
-    
-    
+  }
+
+  const ingredients = toIngredients(recipe);
+  const steps = toSteps(recipe);
+  const chosen = checked.length ? ingredients.filter((_, index) => checked.includes(index)) : ingredients;
+  const summary = {
+    ...toRecipe({ ...recipe, id }),
+    isUploaded,
+    uploaderId: recipeOwnerId,
+  };
+
+  const handleHeart = async () => {
+    const saved = await toggleSaved(summary);
+    if (saved === undefined || !isUploaded) return;
+    setRecipe((prev: any) => ({ ...prev, likes: Math.max(0, Number(prev.likes || 0) + (saved ? 1 : -1)) }));
+  };
+
+  const addToGroceries = async () => {
+    setAdding(true);
+    try {
+      await addIngredientsToGroceryList(myId!, chosen);
+      setChecked([]);
+      showToast(`${chosen.length} ${chosen.length === 1 ? 'item' : 'items'} added to groceries`, {
+        label: 'View',
+        onPress: () => navigation.navigate('Main', { screen: 'Groceries' }),
+      });
+    } catch (error) {
+      console.error('Adding groceries failed:', error);
+      showDialog({ title: "Couldn't add to groceries", message: 'Check your connection and try again.' });
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const openShare = async () => {
+    try {
+      const people = await getFriends();
+      if (people.length) setFriends(people);
+      else {
+        showDialog({
+          title: 'No friends to share with yet',
+          message: 'You can send recipes to people who follow you back.',
+          actions: [{ label: 'Not now', kind: 'quiet' }, { label: 'Find people', onPress: () => navigation.navigate('SearchUserScreen') }],
+        });
+      }
+    } catch (error) {
+      console.error('Loading friends failed:', error);
+      showDialog({ title: "Couldn't load your friends", message: 'Check your connection and try again.' });
+    }
+  };
+
+  const shareWith = async (person: Person) => {
+    setFriends(null);
+    try {
+      await sendMessage(person.uid, `Try this: ${recipe.title}`, {
+        id, title: recipe.title, ...(recipeOwnerId ? { ownerId: recipeOwnerId } : {}),
+      });
+      showToast(`Sent to ${person.username}`);
+    } catch (error) {
+      console.error('Sharing failed:', error);
+      showDialog({ title: "Couldn't send this recipe", message: 'Check your connection and try again.' });
+    }
+  };
+
+  const confirmDelete = () =>
+    showDialog({
+      title: 'Delete this recipe?',
+      message: `${recipe.title} will be deleted for good. You can't undo this.`,
+      actions: [
+        { label: 'Keep it', kind: 'quiet' },
+        {
+          label: 'Delete',
+          kind: 'danger',
+          onPress: async () => {
+            try {
+              await deleteDoc(doc(firestore, 'users', recipeOwnerId!, 'uploadedRecipes', String(id)));
+              showToast('Recipe deleted');
+              goBack();
+            } catch (error) {
+              console.error('Deleting a recipe failed:', error);
+              showDialog({ title: "Couldn't delete this recipe", message: 'Check your connection and try again.' });
+            }
+          },
+        },
+      ],
+    });
+
+  const score = Math.round(Number(recipe.spoonacularScore) || 0);
+  const facts = [recipeFacts(recipe), score > 0 && `rated ${score} out of 100`].filter(Boolean).join(', ');
+  const plate = wide ? 460 : Math.min(width * 1.1, 480);
+
+  const controls = (
+    <View style={[styles.controls, { top: top + 20 }]}>
+      <IconButton icon="chevron-back" label="Back" background={colors.white} onPress={goBack} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <IconButton icon="paper-plane-outline" label="Send to a friend" background={colors.white} onPress={openShare} />
+        <HeartButton on={isFavorite(id)} background={colors.white} onPress={handleHeart} />
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.petal }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={wide ? styles.wide : undefined}>
+          <View style={wide ? { width: plate } : { height: plate * 0.7, alignItems: 'center', overflow: 'visible' }}>
+            <Plate uri={recipe.image} size={plate} style={wide ? { marginTop: 100 } : { marginTop: -plate * 0.3 }} />
+          </View>
+
+          <View style={wide ? { flex: 1, paddingTop: 100 } : [page, { paddingTop: 22 }]}>
+            <T v="h1" style={wide && { fontSize: 48, lineHeight: 50, letterSpacing: -1 }}>{recipe.title}</T>
+            {facts !== '' && <T v="strong" color={colors.mute} style={{ marginTop: 8 }}>{facts}</T>}
+            {isUploaded && (
+              <Pressable
+                accessibilityRole="link"
+                disabled={isMine}
+                onPress={() => navigation.navigate('UserProfile', { userId: recipeOwnerId })}
+              >
+                <T v="strong" color={colors.mute}>
+                  Shared by <T v="strong" color={isMine ? colors.mute : colors.beet}>{isMine ? 'you' : ownerName || 'a CookMate cook'}</T>
+                  {recipe.likes > 0 ? `, ${recipe.likes} ${recipe.likes === 1 ? 'like' : 'likes'}` : ''}
+                </T>
+              </Pressable>
+            )}
+            {recommendedReason && favoriteTitle && (
+              <T color={colors.mute} style={{ marginTop: 8 }}>Suggested because you liked {favoriteTitle}.</T>
+            )}
+
+            <T v="h2" style={styles.section}>Ingredients</T>
+            {ingredients.length === 0 ? <T color={colors.mute}>No ingredients listed.</T> : (
+              <>
+                {ingredients.map((ingredient, index) => (
+                  <CheckRow
+                    key={index}
+                    label={ingredient}
+                    on={checked.includes(index)}
+                    onPress={() => setChecked((prev) => (prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]))}
+                  />
+                ))}
+                <Button
+                  label={checked.length ? `Add ${checked.length} to groceries` : 'Add all to groceries'}
+                  icon="cart-outline"
+                  busy={adding}
+                  onPress={addToGroceries}
+                  style={{ marginTop: 14, alignSelf: wide ? 'flex-start' : 'stretch' }}
+                />
+              </>
+            )}
+
+            <T v="h2" style={styles.section}>Steps</T>
+            {steps.length === 0 ? <T color={colors.mute}>No steps listed for this recipe.</T> : steps.map((step, index) => (
+              <View key={index} style={styles.step}>
+                <T style={styles.stepNumber}>{index + 1}</T>
+                <T style={{ flex: 1, maxWidth: 620 }}>{step}</T>
+              </View>
+            ))}
+
+            {isMine && (
+              <Button label="Delete recipe" kind="danger" icon="trash-outline" onPress={confirmDelete} style={{ marginTop: 32, alignSelf: 'flex-start' }} />
+            )}
+          </View>
+        </View>
+      </ScrollView>
+      {controls}
+
+      <Modal visible={friends !== null} transparent animationType="fade" onRequestClose={() => setFriends(null)}>
+        <View style={styles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close" tabIndex={-1} onPress={() => setFriends(null)} />
+          <View style={styles.sheet} role="dialog" aria-label="Send to a friend">
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <T v="h2" style={{ flex: 1 }}>Send to a friend</T>
+              <IconButton icon="close" label="Close" onPress={() => setFriends(null)} />
+            </View>
+            <ScrollView>
+              {friends?.map((person) => <UserRow key={person.uid} name={person.username} onPress={() => shareWith(person)} />)}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
 };
 
 const styles = StyleSheet.create({
-    instructionsContainer: {
-        maxHeight: 180,  // Reduced from 150
-        marginBottom: 10,  // Reduced margin
-        paddingHorizontal: 8,  // Reduced padding
-        paddingVertical: 8,
-        backgroundColor: '#f9f9f9',
-        borderRadius: 8,
-    },
-    scrollViewContainer: {
-        flexGrow: 1,
-        padding: 10,  // Reduced padding
-    },
-    ingredientsContainer: {
-        paddingHorizontal: 8,  // Reduced padding
-        paddingVertical: 4,  // Reduced padding
-        backgroundColor: '#f9f9f9',
-        borderRadius: 8,
-        marginBottom: 10,  // Reduced margin
-        maxHeight: 200,  // Reduced maxHeight
-    },
-    scrollView: {
-        flex: 1,
-        backgroundColor: '#f8f9fa',
-    },
-    container: {
-        flex: 1,
-        padding: 16,  // Reduced padding
-    },
-    title: {
-        flex: 1,
-        fontSize: 28,  // Reduced font size
-        fontWeight: 'bold',
-        marginVertical: 6,  // Reduced margin
-    },
-    titleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    titleHeartButton: {
-        marginLeft: 10,
-        padding: 6,
-        borderRadius: 20,
-        backgroundColor: '#F3F3F3',
-    },
-    recipeLikesText: {
-        fontSize: 15,
-        color: '#555',
-        marginBottom: 8,
-    },
-    recommendationText: {
-        fontSize: 14,  // Reduced font size
-        color: '#6c757d',
-        marginBottom: 12,  // Reduced margin
-        fontStyle: 'italic',
-    },
-    infoContainer: {
-        flexDirection: 'row',
-        marginVertical: 12,  // Reduced margin
-    },
-    infoTextContainer: {
-        flex: 1,
-        justifyContent: 'center',
-    },
-    info: {
-        fontSize: 20,  // Reduced font size
-        marginVertical: 3,  // Reduced margin
-    },
-    recipeImage: {
-        flex: 1,
-        width: 130,  // Reduced width
-        height: 130,  // Reduced height
-        borderRadius: 10,
-        marginLeft: 16,  // Reduced margin
-    },
-    groceryButton: {
-        backgroundColor: '#6200EE',
-        paddingVertical: 10,  // Reduced padding
-        borderRadius: 8,
-        marginVertical: 12,  // Reduced margin
-        alignItems: 'center',
-    },
-    groceryButtonText: {
-        color: '#fff',
-        fontSize: 16,  // Reduced font size
-        fontWeight: 'bold',
-    },
-    deleteButton: {
-        backgroundColor: '#C62828',
-        paddingVertical: 10,
-        borderRadius: 8,
-        marginVertical: 8,
-        alignItems: 'center',
-    },
-    deleteButtonBottom: {
-        backgroundColor: '#C62828',
-        paddingVertical: 10,
-        borderRadius: 8,
-        marginTop: 18,
-        marginBottom: 12,
-        alignItems: 'center',
-    },
-    deleteButtonText: {
-        color: '#fff',
-        fontSize: 15,
-        fontWeight: 'bold',
-    },
-    sectionTitle: {
-        fontSize: 20,  // Reduced font size
-        fontWeight: 'bold',
-        marginTop: 16,  // Reduced margin
-    },
-    ingredient: {
-        fontSize: 14,  // Reduced font size
-        marginVertical: 3,  // Reduced margin
-    },
-    instructions: {
-        fontSize: 14,  // Reduced font size
-        lineHeight: 20,  // Reduced lineHeight
-        marginVertical: 6,  // Reduced margin
-    },
-    modalOverlay: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    },
-    modalContent: {
-        width: '80%',
-        padding: 16,  // Reduced padding
-        backgroundColor: '#fff',
-        borderRadius: 10,
-        alignItems: 'center',
-    },
-    modalTitle: {
-        fontSize: 18,  // Reduced font size
-        fontWeight: 'bold',
-        marginBottom: 8,  // Reduced margin
-    },
-    ingredientRow: {
-        paddingVertical: 6,  // Reduced padding
-        borderBottomWidth: 1,
-        borderBottomColor: '#e0e0e0',
-    },
-    ingredientText: {
-        fontSize: 14,  // Reduced font size
-    },
-    modalButtonsContainer: {
-        marginTop: 16,  // Reduced margin
-        width: '100%',
-    },
-    modalButton: {
-        backgroundColor: '#6200EE',
-        paddingVertical: 10,  // Reduced padding
-        marginVertical: 4,  // Reduced margin
-        borderRadius: 8,
-        alignItems: 'center',
-    },
-    modalButtonText: {
-        color: '#fff',
-        fontSize: 14,  // Reduced font size
-        fontWeight: 'bold',
-    },
-    loader: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginTop: 50,  // Reduced margin
-    },
-    errorText: {
-        color: 'red',
-        fontSize: 16,  // Reduced font size
-        textAlign: 'center',
-        marginTop: 10,  // Reduced margin
-    },
+  controls: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' },
+  wide: { flexDirection: 'row', gap: 64, width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 48 },
+  section: { marginTop: 28, marginBottom: 8 },
+  step: { flexDirection: 'row', gap: 14, paddingVertical: 8 },
+  stepNumber: { width: 24, fontFamily: fonts.heading, fontSize: 21, color: colors.beet },
+  backdrop: { flex: 1, padding: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(52, 20, 58, 0.6)' },
+  sheet: { width: '100%', maxWidth: 420, maxHeight: '80%', padding: 22, borderRadius: 22, backgroundColor: colors.white },
 });
-
 
 export default RecipeDetailScreen;

@@ -1,380 +1,117 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, Modal, TextInput, Button } from 'react-native';
-import { getAuth } from 'firebase/auth';
-import { getFirestore, collection, getDocs, deleteDoc, doc, updateDoc, addDoc, onSnapshot } from 'firebase/firestore';
-import { GoogleMap, LoadScript, Marker } from '@react-google-maps/api';
+import { FlatList, Linking, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { RootStackParamList } from './types';
-import { StackNavigationProp } from '@react-navigation/stack';
+import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { auth, firestore } from './firebase';
+import { showDialog } from './Dialog';
+import { Button, CheckRow, Field, Header, IconButton, Loading, Notice, page, screen } from './ui';
+import { colors } from './theme';
 
-type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
+/** Google Maps searches near wherever the person is. */
+const findStore = () => Linking.openURL('https://www.google.com/maps/search/?api=1&query=grocery+stores+near+me');
 
+type Item = { id: string; ingredient: string; checked: boolean };
 
-const GroceryListScreen: React.FC = () => {
-    const [groceryList, setGroceryList] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState<boolean>(true);
-    const [showOptions, setShowOptions] = useState<boolean>(false);
-    const [showModal, setShowModal] = useState<boolean>(false);
-    const [newItem, setNewItem] = useState<string>('');
-    const firestore = getFirestore();
-    const navigation = useNavigation<HomeScreenNavigationProp>();
+const GroceryListScreen = () => {
+  const navigation = useNavigation<any>();
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [newItem, setNewItem] = useState('');
+  const path = `users/${auth.currentUser?.uid}/groceryList`;
 
-    const toggleMap = () => {
-        navigation.navigate('GroceryMap');
-      };
-      
+  useEffect(
+    () => onSnapshot(
+      collection(firestore, path),
+      (snapshot) => {
+        setFailed(false);
+        setItems(snapshot.docs.map((item) => ({
+          id: item.id, ingredient: item.data().ingredient, checked: item.data().checked || false,
+        })));
+      },
+      (error) => {
+        console.error('Loading groceries failed:', error);
+        setFailed(true);
+      }
+    ),
+    [path]
+  );
 
-    useEffect(() => {
-        const user = getAuth().currentUser;
-        if (!user) return;
-
-        const groceryListRef = collection(firestore, `users/${user.uid}/groceryList`);
-
-        const unsubscribe = onSnapshot(groceryListRef, (querySnapshot) => {
-            const list = querySnapshot.docs.map(doc => ({
-                id: doc.id,
-                ingredient: doc.data().ingredient,
-                checked: doc.data().checked || false
-            }));
-            setGroceryList(list);
-            setIsLoading(false);
-        }, (error) => {
-            console.error("Error listening to grocery list updates:", error);
-        });
-
-        return () => unsubscribe(); // Cleanup on unmount
-    }, []);
-
-    const handleCheckItem = async (itemId: string, checked: boolean) => {
-        try {
-            const user = getAuth().currentUser;
-            if (user) {
-                const itemRef = doc(firestore, `users/${user.uid}/groceryList`, itemId);
-                await updateDoc(itemRef, { checked: !checked });
-
-                setGroceryList(prevItems =>
-                    prevItems.map(item =>
-                        item.id === itemId ? { ...item, checked: !checked } : item
-                    )
-                );
-            }
-        } catch (error) {
-            console.error('Error updating grocery item:', error);
-        }
-    };
-
-    const clearAllItems = async () => {
-        try {
-            const user = getAuth().currentUser;
-            if (user) {
-                const groceryListRef = collection(firestore, `users/${user.uid}/groceryList`);
-                const querySnapshot = await getDocs(groceryListRef);
-                querySnapshot.forEach(async (doc) => {
-                    await deleteDoc(doc.ref);
-                });
-                setGroceryList([]);
-            }
-        } catch (error) {
-            console.error('Error clearing all items:', error);
-        }
-    };
-
-    const clearCheckedItems = async () => {
-        try {
-            const user = getAuth().currentUser;
-            if (user) {
-                const checkedItems = groceryList.filter(item => item.checked);
-                for (let item of checkedItems) {
-                    const itemRef = doc(firestore, `users/${user.uid}/groceryList`, item.id);
-                    await deleteDoc(itemRef);
-                }
-                setGroceryList(prevItems => prevItems.filter(item => !item.checked));
-            }
-        } catch (error) {
-            console.error('Error clearing checked items:', error);
-        }
-    };
-
-    const handleAddItem = async () => {
-        if (!newItem.trim()) return;
-
-        try {
-            const user = getAuth().currentUser;
-            if (user) {
-                const groceryListRef = collection(firestore, `users/${user.uid}/groceryList`);
-                const docRef = await addDoc(groceryListRef, {
-                    ingredient: newItem.trim(),
-                    checked: false
-                });
-                setGroceryList(prev => [...prev, {
-                    id: docRef.id,
-                    ingredient: newItem.trim(),
-                    checked: false
-                }]);
-                setNewItem('');
-                setShowModal(false);
-            }
-        } catch (error) {
-            console.error('Error adding item:', error);
-        }
-    };
-
-    if (isLoading) {
-        return <Text>Loading...</Text>;
+  const run = async (title: string, change: () => Promise<unknown>) => {
+    try {
+      await change();
+    } catch (error) {
+      console.error(title, error);
+      showDialog({ title, message: 'Check your connection and try again.' });
     }
+  };
 
-    return (
-        <View style={styles.container}>
-            {/* Header */}
-            <View style={styles.header}>
-                <Text style={styles.title}>Grocery List</Text>
-                <TouchableOpacity onPress={() => setShowOptions(!showOptions)} style={styles.menuButton}>
-                    <Text style={styles.menuText}>☰</Text>
-                </TouchableOpacity>
+  const add = () => {
+    const ingredient = newItem.trim();
+    if (!ingredient) return;
+    setNewItem('');
+    run(`Couldn't add ${ingredient}`, () => addDoc(collection(firestore, path), { ingredient, checked: false }));
+  };
+
+  const remove = (list: Item[]) =>
+    run("Couldn't clear your list", () => Promise.all(list.map((item) => deleteDoc(doc(firestore, path, item.id)))));
+
+  const done = items?.filter((item) => item.checked) ?? [];
+  // Things still to buy come first
+  const sorted = [...(items ?? [])].sort((a, b) => Number(a.checked) - Number(b.checked));
+
+  return (
+    <View style={screen}>
+      <Header title="Groceries" right={<Button label="Find a store" icon="location-outline" kind="quiet" onPress={findStore} />} />
+      <FlatList
+        data={sorted}
+        keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[page, { paddingBottom: 40 }]}
+        ListHeaderComponent={
+          <View style={{ marginBottom: 10 }}>
+            <Field
+              placeholder="Add an item"
+              value={newItem}
+              onChangeText={setNewItem}
+              onSubmitEditing={add}
+              submitBehavior="submit"
+              returnKeyType="done"
+              right={<IconButton icon="add-circle" label="Add item" color={colors.beet} onPress={add} />}
+            />
+          </View>
+        }
+        renderItem={({ item }) => (
+          <CheckRow
+            strike
+            label={item.ingredient}
+            on={item.checked}
+            onPress={() => run("Couldn't update your list", () => updateDoc(doc(firestore, path, item.id), { checked: !item.checked }))}
+          />
+        )}
+        ListEmptyComponent={
+          failed ? <Notice title="Couldn't load your groceries" message="Check your connection, then reopen CookMate." />
+            : !items ? <Loading />
+            : <Notice title="Your list is empty" message="Add items here, or open a recipe and add its ingredients." action="Find a recipe" onPress={() => navigation.navigate('Home')} />
+        }
+        ListFooterComponent={
+          items?.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
+              {done.length > 0 && <Button label={`Clear ${done.length} checked`} kind="quiet" onPress={() => remove(done)} />}
+              <Button
+                label="Clear all"
+                kind="quiet"
+                onPress={() => showDialog({
+                  title: 'Clear your whole list?',
+                  message: `All ${items.length} items will be removed, including any you haven't checked off.`,
+                  actions: [{ label: 'Keep list', kind: 'quiet' }, { label: 'Clear all', kind: 'danger', onPress: () => remove(items) }],
+                })}
+              />
             </View>
-    
-            {/* Dropdown Menu */}
-            {showOptions && (
-                <View style={styles.dropdown}>
-                    <TouchableOpacity style={styles.dropdownButton} onPress={clearAllItems}>
-                        <Text style={styles.dropdownButtonText}>Clear All Items</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.dropdownButton} onPress={clearCheckedItems}>
-                        <Text style={styles.dropdownButtonText}>Clear Checked Off Items</Text>
-                    </TouchableOpacity>
-                </View>
-            )}
-    
-            {/* Grocery List Container with FAB inside */}
-            <View style={styles.listContainer}>
-                {groceryList.length === 0 ? (
-                    <Text>No items in your grocery list.</Text>
-                ) : (
-                    <FlatList
-                        data={groceryList}
-                        keyExtractor={(item) => item.id}
-                        renderItem={({ item }) => (
-                            <View style={styles.groceryItem}>
-                                <Text style={[styles.itemText, item.checked && styles.checkedText]}>
-                                    {item.ingredient}
-                                </Text>
-                                <TouchableOpacity
-                                    style={[styles.checkButton, item.checked && styles.checkedButton]}
-                                    onPress={() => handleCheckItem(item.id, item.checked)}
-                                >
-                                    <Text style={styles.checkButtonText}>
-                                        {item.checked ? 'Checked' : 'Check Off'}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-                        )}
-                    />
-                )}
-
-                {/* FAB inside grocery list container */}
-                <TouchableOpacity style={styles.fab} onPress={() => setShowModal(true)}>
-                    <Text style={styles.fabIcon}>＋</Text>
-                </TouchableOpacity>
-            </View>
-
-    
-            {/* Button that toggles the map visibility */}
-            <TouchableOpacity style={styles.button} onPress={toggleMap}>
-                <Text style={styles.buttonText}>Find Grocery Store Locations</Text>
-            </TouchableOpacity>
-    
-            
-    
-            {/* Add Item Modal */}
-            <Modal
-                transparent={true}
-                animationType="slide"
-                visible={showModal}
-                onRequestClose={() => setShowModal(false)}
-            >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>Add Grocery Item</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Enter item name"
-                            value={newItem}
-                            onChangeText={setNewItem}
-                        />
-                        <View style={styles.modalButtons}>
-                            <Button title="Cancel" color="gray" onPress={() => setShowModal(false)} />
-                            <Button title="Add" onPress={handleAddItem} />
-                        </View>
-                    </View>
-                </View>
-            </Modal>
-        </View>
-    );
-    
+          ) : null
+        }
+      />
+    </View>
+  );
 };
-
-const styles = StyleSheet.create({
-    listContainer: {
-        flex: 1,
-        margin: 10,
-        padding: 10,
-        // backgroundColor: '#fff',
-        borderRadius: 10,
-        elevation: 3, // for Android shadow
-        shadowColor: '#000', // for iOS shadow
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        position: 'relative',
-    },
-    fab: {
-        position: 'absolute',
-        right: 16,
-        bottom: 16,
-        backgroundColor: '#007AFF',
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        justifyContent: 'center',
-        alignItems: 'center',
-        elevation: 4,
-    },
-    fabIcon: {
-        color: 'white',
-        fontSize: 28,
-        lineHeight: 28,
-    },
-    scrollContainer: {
-        padding: 20,
-        paddingTop: 40,
-    },
-    headerContainer: {
-        marginBottom: 20,
-    },
-    groceryContainer: {
-        backgroundColor: '#f4f4f4',
-        padding: 10,
-        borderRadius: 10,
-        marginBottom: 20,
-        position: 'relative',
-    },
-    mapContainer: {
-        height: 400,
-        borderRadius: 10,
-        overflow: 'hidden',
-        marginBottom: 30,
-    },
-    button: {
-        marginVertical: 20,
-        backgroundColor: '#6200EE',
-        paddingVertical: 10,
-        borderRadius: 10,
-        alignItems: 'center',
-    },
-    buttonText: {
-        color: 'white',
-        fontSize: 16,
-    }, 
-    container: {
-        flex: 1,
-        padding: 20,
-        paddingTop: 40,
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: 'bold',
-    },
-    menuButton: {
-        padding: 10,
-    },
-    menuText: {
-        fontSize: 24,
-    },
-    dropdown: {
-        position: 'absolute',
-        top: 70,
-        right: 20,
-        backgroundColor: '#fff',
-        borderRadius: 10,
-        padding: 10,
-        elevation: 5,
-        shadowColor: '#000',
-        shadowOpacity: 0.2,
-        shadowOffset: { width: 0, height: 2 },
-        shadowRadius: 5,
-        zIndex: 999,
-    },
-    dropdownButton: {
-        paddingVertical: 10,
-    },
-    dropdownButtonText: {
-        fontSize: 16,
-        color: '#f44336',
-    },
-    groceryItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 10,
-        marginVertical: 10,
-        borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
-        backgroundColor: '#f9f9f9',
-    },
-    itemText: {
-        fontSize: 18,
-        flex: 1,
-    },
-    checkedText: {
-        textDecorationLine: 'line-through',
-        color: '#aaa',
-    },
-    checkButton: {
-      backgroundColor: '#6200EE',
-        paddingVertical: 8,
-        paddingHorizontal: 15,
-        borderRadius: 5,
-    },
-    checkedButton: {
-        backgroundColor: '#ddd',
-    },
-    checkButtonText: {
-        color: '#fff',
-        fontSize: 16,
-    },
-    modalOverlay: {
-        flex: 1,
-        justifyContent: 'center',
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        padding: 20,
-    },
-    modalContent: {
-        backgroundColor: '#fff',
-        borderRadius: 10,
-        padding: 20,
-    },
-    modalTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        marginBottom: 10,
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: '#ccc',
-        padding: 10,
-        borderRadius: 5,
-        marginBottom: 10,
-    },
-    modalButtons: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-    },
-});
 
 export default GroceryListScreen;

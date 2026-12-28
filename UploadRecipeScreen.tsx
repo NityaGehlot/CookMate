@@ -1,254 +1,109 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, Alert, TouchableOpacity, Image, ActivityIndicator, FlatList } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { collection, addDoc } from 'firebase/firestore';
-import { auth, firestore, storage } from './firebase';
-import Ionicons from 'react-native-vector-icons/Ionicons'; // Make sure this is installed
-import * as ImagePicker from 'expo-image-picker';
+import { addDoc, collection } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import * as ImagePicker from 'expo-image-picker';
+import { auth, firestore, storage } from './firebase';
+import { showDialog, showToast } from './Dialog';
+import { Button, Field, Header, page, Plate, screen, T } from './ui';
+import { colors } from './theme';
+
+const digits = (text: string) => text.replace(/[^0-9]/g, '');
+
+const uploadImage = async (uri: string, userId: string) => {
+  const blob = await (await fetch(uri)).blob();
+  const target = ref(storage, `uploadedRecipeImages/${userId}/upload_${Date.now()}.jpg`);
+  await uploadBytes(target, blob);
+  return getDownloadURL(target);
+};
 
 export default function UploadRecipeScreen() {
+  const navigation = useNavigation<any>();
   const [title, setTitle] = useState('');
   const [ingredients, setIngredients] = useState('');
   const [instructions, setInstructions] = useState('');
   const [servings, setServings] = useState('');
-  const [readyInMinutes, setReadyInMinutes] = useState('');
+  const [minutes, setMinutes] = useState('');
   const [imageUri, setImageUri] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const navigation = useNavigation();
-  const formRows = ['upload-form'];
+  const [busy, setBusy] = useState(false);
 
   const pickImage = async () => {
     try {
-      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permissionResult.granted) {
-        Alert.alert('Permission needed', 'Please allow photo library access to upload an image.');
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        showDialog({ title: 'CookMate needs your photos', message: "Allow photo access in your device's settings to add a picture." });
         return;
       }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets.length > 0) {
-        setImageUri(result.assets[0].uri);
-      }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.8 });
+      if (!result.canceled && result.assets.length) setImageUri(result.assets[0].uri);
     } catch (error) {
-      console.error('Image picker error:', error);
-      Alert.alert('Error', 'Could not open image picker.');
+      console.error('Picking a photo failed:', error);
+      showDialog({ title: "Couldn't open your photos", message: 'Try again, or choose a different photo.' });
     }
   };
 
-  const uploadImageToStorage = async (uri: string, userId: string): Promise<string> => {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    const fileName = `upload_${Date.now()}.jpg`;
-    const storageRef = ref(storage, `uploadedRecipeImages/${userId}/${fileName}`);
-
-    await uploadBytes(storageRef, blob);
-    return getDownloadURL(storageRef);
-  };
-
-  const handleUpload = async () => {
-    const user = auth.currentUser;
-    if (!user) {
-      Alert.alert('Not logged in', 'Please log in to upload a recipe.');
+  const share = async () => {
+    const missing = [
+      !imageUri && 'a photo', !title.trim() && 'a name', !Number(servings) && 'servings', !Number(minutes) && 'time',
+      !ingredients.trim() && 'ingredients', !instructions.trim() && 'steps',
+    ].filter(Boolean);
+    if (missing.length) {
+      const list = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0];
+      showDialog({ title: 'Almost ready to share', message: `Your recipe still needs ${list}.` });
       return;
     }
 
-    if (!title.trim() || !ingredients.trim() || !instructions.trim() || !servings.trim() || !readyInMinutes.trim()) {
-      Alert.alert('Missing fields', 'Please fill in all the fields.');
-      return;
-    }
-
-    if (!imageUri) {
-      Alert.alert('Image required', 'Please choose an image for your recipe.');
-      return;
-    }
-
+    setBusy(true);
     try {
-      setIsUploading(true);
-      const imageDownloadUrl = await uploadImageToStorage(imageUri, user.uid);
-
-      const docRef = await addDoc(collection(firestore, `users/${user.uid}/uploadedRecipes`), {
-        title,
-        ingredients,
-        instructions,
+      const userId = auth.currentUser!.uid;
+      const image = await uploadImage(imageUri, userId);
+      await addDoc(collection(firestore, 'users', userId, 'uploadedRecipes'), {
+        title: title.trim(),
+        ingredients: ingredients.trim(),
+        instructions: instructions.trim(),
         servings: Number(servings),
-        readyInMinutes: Number(readyInMinutes),
-        image: imageDownloadUrl,
+        readyInMinutes: Number(minutes),
+        image,
         createdAt: new Date(),
         likes: 0,
-      });      
-      console.log('Recipe uploaded with ID:', docRef.id);
-      Alert.alert('Success', 'Recipe uploaded successfully!');
-      navigation.goBack();
+      });
+      showToast('Recipe shared');
+      navigation.navigate('Main', { screen: 'Profile' });
     } catch (error) {
-      console.error('Upload error:', error);
-      Alert.alert('Error', 'Failed to upload recipe.');
+      console.error('Sharing a recipe failed:', error);
+      showDialog({ title: "Couldn't share your recipe", message: 'Nothing was lost. Check your connection and try again.' });
     } finally {
-      setIsUploading(false);
+      setBusy(false);
     }
   };
 
-  const renderForm = () => (
-    <>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={26} color="#333" />
-        </TouchableOpacity>
-        <Text style={styles.heading}>Upload New Recipe</Text>
-        <View style={{ width: 26 }} />
-      </View>
-
-      <Text style={styles.label}>Title</Text>
-      <TextInput
-        value={title}
-        onChangeText={setTitle}
-        style={styles.input}
-        placeholder="Recipe Title"
-      />
-
-      <Text style={styles.label}>Ingredients</Text>
-      <TextInput
-        value={ingredients}
-        onChangeText={setIngredients}
-        style={[styles.input, styles.textArea]}
-        placeholder="List ingredients..."
-        multiline
-      />
-
-      <Text style={styles.label}>Instructions</Text>
-      <TextInput
-        value={instructions}
-        onChangeText={setInstructions}
-        style={[styles.input, styles.textArea]}
-        placeholder="Describe the steps..."
-        multiline
-      />
-
-      <Text style={styles.label}>Servings</Text>
-      <TextInput
-        value={servings}
-        onChangeText={(text) => setServings(text.replace(/[^0-9]/g, ''))}
-        style={styles.input}
-        placeholder="e.g., 4"
-        keyboardType="numeric"
-      />
-
-      <Text style={styles.label}>Preparation Time (minutes)</Text>
-      <TextInput
-        value={readyInMinutes}
-        onChangeText={(text) => setReadyInMinutes(text.replace(/[^0-9]/g, ''))}
-        style={styles.input}
-        placeholder="e.g., 30"
-        keyboardType="numeric"
-      />
-
-      <Text style={styles.label}>Recipe Image</Text>
-      <TouchableOpacity style={styles.imagePickerButton} onPress={pickImage}>
-        <Text style={styles.imagePickerButtonText}>{imageUri ? 'Change Image' : 'Choose Image From Device'}</Text>
-      </TouchableOpacity>
-
-      {imageUri ? <Image source={{ uri: imageUri }} style={styles.previewImage} /> : null}
-
-      {isUploading ? <ActivityIndicator size="large" color="#007BFF" style={styles.loader} /> : null}
-
-      <Button title={isUploading ? 'Uploading...' : 'Upload Recipe'} onPress={handleUpload} disabled={isUploading} />
-      <View style={styles.bottomSpacer} />
-    </>
-  );
-
   return (
-    <View style={styles.screen}>
-    <FlatList
-      data={formRows}
-      renderItem={() => renderForm()}
-      style={styles.list}
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator
-      keyExtractor={(item) => item}
-    />
+    <View style={screen}>
+      <Header title="Share a recipe" back />
+      <ScrollView contentContainerStyle={[page, { gap: 20, paddingBottom: 48 }]} keyboardShouldPersistTaps="handled">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={imageUri ? 'Change photo' : 'Add a photo'}
+          onPress={pickImage}
+          style={{ alignSelf: 'center', alignItems: 'center', gap: 10 }}
+        >
+          <Plate uri={imageUri} size={190} />
+          <T v="strong" color={colors.beet}>{imageUri ? 'Change photo' : 'Add a photo'}</T>
+        </Pressable>
+        <Field label="Name" value={title} onChangeText={setTitle} placeholder="Grandma's lentil soup" />
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <View style={{ flex: 1 }}>
+            <Field label="Serves" value={servings} onChangeText={(text) => setServings(digits(text))} placeholder="4" keyboardType="numeric" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field label="Minutes to make" value={minutes} onChangeText={(text) => setMinutes(digits(text))} placeholder="30" keyboardType="numeric" />
+          </View>
+        </View>
+        <Field label="Ingredients, one per line" value={ingredients} onChangeText={setIngredients} placeholder={'2 cups red lentils\n1 onion, diced'} multiline />
+        <Field label="Steps, one per line" value={instructions} onChangeText={setInstructions} placeholder={'Rinse the lentils.\nSoften the onion in oil.'} multiline />
+        <Button label="Share recipe" busy={busy} onPress={share} />
+      </ScrollView>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  list: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  container: {
-    padding: 20,
-    backgroundColor: '#fff',
-    paddingBottom: 40,
-  },
-  backButton: {
-    position: 'absolute',
-    top: 20,
-    left: 15,
-    zIndex: 1,
-  },
-  heading: {
-    fontSize: 24,
-    fontWeight: '600',
-    marginBottom: 20,
-    textAlign: 'center',
-    marginTop: 40,
-  },
-  label: {
-    fontWeight: '500',
-    marginTop: 10,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#aaa',
-    borderRadius: 8,
-    padding: 10,
-    marginTop: 5,
-  },
-  textArea: {
-    minHeight: 100,
-    textAlignVertical: 'top',
-  },
-  imagePickerButton: {
-    marginTop: 8,
-    backgroundColor: '#007BFF',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  imagePickerButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  previewImage: {
-    width: '100%',
-    height: 180,
-    borderRadius: 8,
-    marginTop: 10,
-    marginBottom: 12,
-  },
-  loader: {
-    marginVertical: 12,
-  },
-  header: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  marginBottom: 20,
-  // marginTop: 40,
-},
-  bottomSpacer: {
-    height: 32,
-  },
-
-
-});
