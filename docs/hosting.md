@@ -27,7 +27,8 @@ Then put `EXPO_PUBLIC_API_URL=http://localhost:8787` in `.env.local` and start t
 
 ## The Google keys
 
-- **Firebase** (`firebase.ts`): meant to be public. Firestore rules protect the data. Recipe photos
+- **Firebase** (`firebase.ts`): meant to be public. The rules in `firestore.rules` protect the data; after changing
+  them, paste them into the Firebase console (Firestore Database › Rules) and publish. Recipe photos
   are shrunk and saved inside each recipe, so Firebase Storage (a paid feature) isn't needed.
 - **Google Maps**: no longer used. The app opens Google Maps instead of embedding a map, so delete the
   old key in Google Cloud Console › APIs & Services › Credentials.

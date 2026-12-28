@@ -53,7 +53,6 @@ export type Recipe = {
 
 export interface User {
   id: string;
-  email: string;
   username: string;
   createdAt: any;
 }

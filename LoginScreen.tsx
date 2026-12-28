@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import {
-  createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword,
-} from 'firebase/auth';
-import { collection, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from './firebase';
+import { signUp } from './account';
 import { showDialog } from './Dialog';
 import { Button, Field, IconButton, T } from './ui';
 import { colors, fonts, useWide } from './theme';
@@ -69,23 +67,17 @@ const LoginScreen = () => {
     setBusy(true);
     try {
       if (isSignUp) {
-        const name = username.trim();
-        const taken = await getDocs(query(collection(db, 'users'), where('username', '==', name)));
-        if (!taken.empty) {
-          showDialog({ title: 'That username is taken', message: 'Try another one.' });
-          setBusy(false);
-          return;
-        }
-        const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        await setDoc(doc(db, 'users', user.uid), {
-          email: user.email, username: name, createdAt: new Date(), followers: [], following: [],
-        });
+        await signUp(username.trim(), email.trim(), password);
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
       // App.tsx notices the login and switches screens
     } catch (error: any) {
       setBusy(false);
+      if (error.code === 'username-taken') {
+        showDialog({ title: 'That username is taken', message: 'Try another one.' });
+        return;
+      }
       const wrongPassword = /invalid-credential|wrong-password|user-not-found|already-in-use|too-many/.test(error.code);
       showDialog({
         title: isSignUp ? "Couldn't create your account" : "Couldn't log in",

@@ -12,6 +12,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { auth } from './firebase';
+import { signUpFinished } from './account';
 import { wakeRecipeApi } from './recipeApi';
 import { FavoritesProvider } from './FavoritesContext';
 import { HistoryProvider } from './HistoryContext';
@@ -75,7 +76,10 @@ export default function App() {
 
   useEffect(() => {
     wakeRecipeApi();
-    return onAuthStateChanged(auth, setUser);
+    return onAuthStateChanged(auth, async (changed) => {
+      await signUpFinished();
+      if (auth.currentUser === changed) setUser(changed);
+    });
   }, []);
 
   const showCurrent = () => setScreenName(navigationRef.getCurrentRoute()?.name);

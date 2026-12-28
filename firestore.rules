@@ -1,0 +1,76 @@
+rules_version = '2';
+
+// CookMate's database rules. To change them, edit this file, then paste it into
+// Firebase console > Firestore Database > Rules and press Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isMe(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    match /users/{userId} {
+      // Following someone adds you to their followers, and nobody else
+      function onlyMyFollow() {
+        let before = resource.data.get('followers', []).toSet();
+        let after = request.resource.data.get('followers', []).toSet();
+        return changed().hasOnly(['followers'])
+          && after.difference(before).hasOnly([request.auth.uid])
+          && before.difference(after).hasOnly([request.auth.uid]);
+      }
+
+      allow read: if signedIn();
+      allow create: if isMe(userId) && request.resource.data.get('followers', []) == [];
+      allow update: if (isMe(userId) && !changed().hasAny(['followers']))
+        || (signedIn() && !isMe(userId) && onlyMyFollow());
+
+      match /uploadedRecipes/{recipeId} {
+        // Liking a recipe moves its count by one
+        function onlyOneLike() {
+          let change = request.resource.data.likes - resource.data.get('likes', 0);
+          return changed().hasOnly(['likes']) && request.resource.data.likes >= 0 && change >= -1 && change <= 1;
+        }
+
+        allow read: if signedIn();
+        allow create, delete: if isMe(userId);
+        allow update: if isMe(userId) || (signedIn() && onlyOneLike());
+      }
+
+      // Saved recipes show on your profile, but only you can change them
+      match /favorites/{recipeId} {
+        allow read: if signedIn();
+        allow write: if isMe(userId);
+      }
+
+      match /history/{recipeId} {
+        allow read, write: if isMe(userId);
+      }
+      match /groceryList/{itemId} {
+        allow read, write: if isMe(userId);
+      }
+      match /uploads/{recipeId} {
+        allow read, write: if isMe(userId);
+      }
+    }
+
+    // A chat's id is the ids of its two people, joined by an underscore
+    match /chats/{chatId}/messages/{messageId} {
+      function inChat() {
+        return signedIn() && request.auth.uid in chatId.split('_');
+      }
+
+      allow read: if inChat();
+      allow create: if inChat()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.receiverId in chatId.split('_')
+        && request.resource.data.text is string;
+    }
+
+    // Everything else is closed
+  }
+}
