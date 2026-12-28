@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T } from './ui';
-import { colors, fonts } from './theme';
+import { colors, fonts, useWide } from './theme';
 
 const icons: Record<string, [string, string]> = {
   Home: ['home', 'home-outline'],
@@ -13,9 +13,10 @@ const icons: Record<string, [string, string]> = {
   Profile: ['person', 'person-outline'],
 };
 
-/** The bar along the bottom of every main screen, with a button in the middle for sharing a recipe. */
+/** The bar along the bottom on phones, with a button in the middle for sharing. Computers get SideNav. */
 export const NavigationBar = ({ state, navigation }: BottomTabBarProps) => {
   const insets = useSafeAreaInsets();
+  const wide = useWide();
 
   const tabs = state.routes.map((route, index) => {
     const on = state.index === index;
@@ -38,6 +39,7 @@ export const NavigationBar = ({ state, navigation }: BottomTabBarProps) => {
     );
   });
 
+  if (wide) return null;
   return (
     <View role="navigation" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={styles.items}>

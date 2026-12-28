@@ -7,7 +7,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // The only requests the app makes. Anything else is refused.
 const ROUTES = [
-  { path: /^\/recipes\/random$/, params: ['number'], cache: false },
+  { path: /^\/recipes\/random$/, params: ['number'], cache: true },
   {
     path: /^\/recipes\/complexSearch$/,
     params: [
@@ -18,7 +18,7 @@ const ROUTES = [
   },
   { path: /^\/recipes\/\d+\/information$/, params: [], cache: true },
 ];
-const MAX_RESULTS = 10;
+const MAX_RESULTS = 24;
 
 /**
  * Forwards CookMate's recipe requests to Spoonacular, adding the key on the server.

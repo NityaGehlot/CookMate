@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp } from 'firebase/firestore';
+import { addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { User } from './types';
 
@@ -19,6 +19,24 @@ export const searchUsersByPartialUsername = async (input: string): Promise<Perso
     .filter((user) => user.id !== auth.currentUser?.uid)
     .filter((user) => (user.data() as User).username?.toLowerCase().includes(normalizedInput))
     .map((user) => toPerson(user.id, user.data()));
+};
+
+/** People you don't follow yet, most followed first. */
+export const getCooks = (users: { id: string; data: () => any }[]): Person[] => {
+  const myId = auth.currentUser?.uid ?? '';
+  return users
+    .filter((user) => user.id !== myId && user.data().username && !(user.data().followers ?? []).includes(myId))
+    .map((user) => toPerson(user.id, user.data()))
+    .sort((a, b) => b.followersCount - a.followersCount);
+};
+
+export const getAllCooks = async () => getCooks((await getDocs(collection(firestore, 'users'))).docs);
+
+export const setFollowing = async (otherId: string, follow: boolean) => {
+  const myId = auth.currentUser!.uid;
+  const change = follow ? arrayUnion : arrayRemove;
+  await updateDoc(doc(firestore, 'users', myId), { following: change(otherId) });
+  await updateDoc(doc(firestore, 'users', otherId), { followers: change(myId) });
 };
 
 export const getPeople = async (ids: string[] = []): Promise<Person[]> => {

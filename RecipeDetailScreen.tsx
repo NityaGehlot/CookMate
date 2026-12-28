@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { deleteDoc, doc, getDoc } from 'firebase/firestore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,8 +7,9 @@ import { addIngredientsToGroceryList, auth, firestore } from './firebase';
 import { fetchRecipeApi } from './recipeApi';
 import { useHistory } from './HistoryContext';
 import { showDialog, showToast } from './Dialog';
-import { Button, CheckRow, HeartButton, IconButton, Loading, Notice, page, Plate, screen, T, UserRow } from './ui';
-import { colors, fonts, useWide } from './theme';
+import { Button, CheckRow, fullPage, HeartButton, IconButton, Loading, Notice, page, Plate, screen, T, UserRow } from './ui';
+import { MoreToCook } from './RecipeGrid';
+import { colors, fonts, useContentWidth, useWide } from './theme';
 import { recipeFacts, toIngredients, toRecipe, toSteps, useRecipeActions } from './recipes';
 import { getFriends, Person, sendMessage } from './UserService';
 import { RootStackParamList } from './types';
@@ -26,7 +27,7 @@ const RecipeDetailScreen = () => {
   const { addToHistory } = useHistory();
   const { toggleSaved, isFavorite } = useRecipeActions();
   const { top } = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const wide = useWide();
 
   const myId = auth.currentUser?.uid;
@@ -159,7 +160,7 @@ const RecipeDetailScreen = () => {
 
   const score = Math.round(Number(recipe.spoonacularScore) || 0);
   const facts = [recipeFacts(recipe), score > 0 && `rated ${score} out of 100`].filter(Boolean).join(', ');
-  const plate = wide ? 460 : Math.min(width * 1.1, 480);
+  const plate = wide ? Math.min(width * 0.42, 560) : Math.min(width * 1.1, 480);
 
   const controls = (
     <View style={[styles.controls, { top: top + 20 }]}>
@@ -175,11 +176,11 @@ const RecipeDetailScreen = () => {
     <View style={{ flex: 1, backgroundColor: colors.petal }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={wide ? styles.wide : undefined}>
-          <View style={wide ? { width: plate } : { height: plate * 0.7, alignItems: 'center', overflow: 'visible' }}>
-            <Plate uri={recipe.image} size={plate} style={wide ? { marginTop: 100 } : { marginTop: -plate * 0.3 }} />
+          <View style={wide ? [{ width: plate }, styles.follows] : { height: plate * 0.7, alignItems: 'center', overflow: 'visible' }}>
+            <Plate uri={recipe.image} size={plate} style={wide ? { marginTop: 90 } : { marginTop: -plate * 0.3 }} />
           </View>
 
-          <View style={wide ? { flex: 1, paddingTop: 100 } : [page, { paddingTop: 22 }]}>
+          <View style={wide ? { flex: 1, paddingTop: 90 } : [page, { paddingTop: 22 }]}>
             <T v="h1" style={wide && { fontSize: 48, lineHeight: 50, letterSpacing: -1 }}>{recipe.title}</T>
             {facts !== '' && <T v="strong" color={colors.mute} style={{ marginTop: 8 }}>{facts}</T>}
             {isUploaded && (
@@ -232,6 +233,7 @@ const RecipeDetailScreen = () => {
             )}
           </View>
         </View>
+        <MoreToCook skip={id} style={fullPage} />
       </ScrollView>
       {controls}
 
@@ -255,7 +257,9 @@ const RecipeDetailScreen = () => {
 
 const styles = StyleSheet.create({
   controls: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' },
-  wide: { flexDirection: 'row', gap: 64, width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 48 },
+  wide: { flexDirection: 'row', gap: 64, width: '100%', maxWidth: 1360, alignSelf: 'center', paddingHorizontal: 48 },
+  // The plate stays in view while the steps scroll past it
+  follows: Platform.OS === 'web' ? { position: 'sticky' as any, top: 0, alignSelf: 'flex-start' } : {},
   section: { marginTop: 28, marginBottom: 8 },
   step: { flexDirection: 'row', gap: 14, paddingVertical: 8 },
   stepNumber: { width: 24, fontFamily: fonts.heading, fontSize: 21, color: colors.beet },

@@ -7,7 +7,7 @@ import { NunitoSans_500Medium } from '@expo-google-fonts/nunito-sans/500Medium';
 import { NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans/700Bold';
 import { Ionicons } from '@expo/vector-icons';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, StackActions, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -18,7 +18,8 @@ import { HistoryProvider } from './HistoryContext';
 import { ThemeProvider } from './ThemeContext';
 import { DialogHost } from './Dialog';
 import { NavigationBar } from './Navigation';
-import { colors } from './theme';
+import SideNav from './SideNav';
+import { colors, useWide } from './theme';
 import LoginScreen from './LoginScreen';
 import HomeScreen from './HomeScreen';
 import ExploreScreen from './ExploreScreen';
@@ -38,11 +39,7 @@ const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
 const Tabs = () => (
-  <Tab.Navigator
-    initialRouteName="Home"
-    tabBar={(props) => <NavigationBar {...props} />}
-    screenOptions={{ headerShown: false }}
-  >
+  <Tab.Navigator initialRouteName="Home" tabBar={(props) => <NavigationBar {...props} />} screenOptions={{ headerShown: false }}>
     <Tab.Screen name="Home" component={HomeScreen} />
     <Tab.Screen name="Explore" component={ExploreScreen} />
     <Tab.Screen name="Groceries" component={GroceryListScreen} />
@@ -65,14 +62,30 @@ const pageTitles: Record<string, string> = {
 export default function App() {
   // undefined until Firebase has checked whether someone is already logged in
   const [user, setUser] = useState<User | null | undefined>(undefined);
+  const navigationRef = useNavigationContainerRef<any>();
+  const [screenName, setScreenName] = useState<string>();
+  const wide = useWide();
   const [fontsLoaded, fontError] = useFonts({
-    Gabarito_700Bold, Gabarito_800ExtraBold, NunitoSans_500Medium, NunitoSans_700Bold, ...Ionicons.font,
+    Gabarito_700Bold,
+    Gabarito_800ExtraBold,
+    NunitoSans_500Medium,
+    NunitoSans_700Bold,
+    ...Ionicons.font,
   });
 
   useEffect(() => {
     wakeRecipeApi();
     return onAuthStateChanged(auth, setUser);
   }, []);
+
+  const showCurrent = () => setScreenName(navigationRef.getCurrentRoute()?.name);
+
+  const go = (name: string, { tab, params }: { tab?: boolean; params?: object } = {}) => {
+    // The menu always starts from the main screens, so Back never walks through old pages
+    if (navigationRef.getRootState().index > 0) navigationRef.dispatch(StackActions.popToTop());
+    if (tab) navigationRef.navigate('Main', { screen: name });
+    else navigationRef.navigate(name, params);
+  };
 
   if (user === undefined || (!fontsLoaded && !fontError)) {
     return (
@@ -88,28 +101,36 @@ export default function App() {
         <FavoritesProvider>
           <HistoryProvider>
             <NavigationContainer
+              ref={navigationRef}
+              onReady={showCurrent}
+              onStateChange={showCurrent}
               documentTitle={{
                 formatter: (_, route) => (route && pageTitles[route.name] ? `CookMate: ${pageTitles[route.name]}` : 'CookMate'),
               }}
             >
-              <Stack.Navigator screenOptions={{ headerShown: false, cardStyle: { flex: 1, backgroundColor: colors.white } }}>
-                {!user ? (
-                  <Stack.Screen name="Login" component={LoginScreen} />
-                ) : (
-                  <>
-                    <Stack.Screen name="Main" component={Tabs} />
-                    <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
-                    <Stack.Screen name="Favorite" component={FavoriteScreen} />
-                    <Stack.Screen name="History" component={HistoryScreen} />
-                    <Stack.Screen name="UploadRecipeScreen" component={UploadRecipeScreen} />
-                    <Stack.Screen name="SearchUserScreen" component={SearchUserScreen} />
-                    <Stack.Screen name="UserProfile" component={UserProfileScreen} />
-                    <Stack.Screen name="FollowersFollowingScreen" component={FollowersFollowingScreen} />
-                    <Stack.Screen name="MessagesScreen" component={MessagesScreen} />
-                    <Stack.Screen name="MessageScreen" component={MessageScreen} />
-                  </>
-                )}
-              </Stack.Navigator>
+              <View style={{ flex: 1, flexDirection: 'row' }}>
+                {user && wide && <SideNav current={screenName} onGo={go} />}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Stack.Navigator screenOptions={{ headerShown: false, cardStyle: { flex: 1, backgroundColor: colors.white } }}>
+                    {!user ? (
+                      <Stack.Screen name="Login" component={LoginScreen} />
+                    ) : (
+                      <>
+                        <Stack.Screen name="Main" component={Tabs} />
+                        <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+                        <Stack.Screen name="Favorite" component={FavoriteScreen} />
+                        <Stack.Screen name="History" component={HistoryScreen} />
+                        <Stack.Screen name="UploadRecipeScreen" component={UploadRecipeScreen} />
+                        <Stack.Screen name="SearchUserScreen" component={SearchUserScreen} />
+                        <Stack.Screen name="UserProfile" component={UserProfileScreen} />
+                        <Stack.Screen name="FollowersFollowingScreen" component={FollowersFollowingScreen} />
+                        <Stack.Screen name="MessagesScreen" component={MessagesScreen} />
+                        <Stack.Screen name="MessageScreen" component={MessageScreen} />
+                      </>
+                    )}
+                  </Stack.Navigator>
+                </View>
+              </View>
             </NavigationContainer>
             <DialogHost />
           </HistoryProvider>

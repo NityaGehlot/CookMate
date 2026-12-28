@@ -124,7 +124,28 @@ export const Field = ({ label, dark, right, left, fieldColor, style, multiline, 
 const sized = (uri: string, size: number) =>
   size > 200 ? uri.replace(/-\d+x\d+(\.\w+)$/, '-636x393$1') : uri;
 
-/** CookMate's signature: every dish is shown on a round plate. */
+/** A dish photo that fills whatever shape it's given. */
+export const Photo = ({ uri, style }: { uri?: string; style?: any }) => {
+  const [failed, setFailed] = useState<string>();
+  if (!uri || failed === uri) {
+    return (
+      <View style={[styles.emptyPlate, style]}>
+        <Ionicons name="restaurant-outline" size={40} color={colors.mute} />
+      </View>
+    );
+  }
+  return (
+    <Image
+      source={{ uri: sized(uri, 400) }}
+      onError={() => setFailed(uri)}
+      resizeMode="cover"
+      style={[{ backgroundColor: colors.petal }, style]}
+      accessibilityIgnoresInvertColors
+    />
+  );
+};
+
+/** CookMate's signature: the main dish on a page is shown on a round plate. */
 export const Plate = ({ uri, size, style }: { uri?: string; size: number; style?: any }) => {
   const [failed, setFailed] = useState<string>();
   const shape = { width: size, height: size, borderRadius: size / 2 };
@@ -154,8 +175,12 @@ export const Avatar = ({ name, uri, size = 52 }: { name?: string; uri?: string; 
     </View>
   );
 
-export const UserRow = ({ name, detail, onPress }: { name: string; detail?: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.userRow, pressed && { opacity: 0.6 }]}>
+export const UserRow = ({ name, detail, chosen, onPress }: { name: string; detail?: string; chosen?: boolean; onPress: () => void }) => (
+  <Pressable
+    accessibilityRole="button"
+    onPress={onPress}
+    style={({ pressed }) => [styles.userRow, chosen && styles.chosenRow, pressed && { opacity: 0.6 }]}
+  >
     <Avatar name={name} />
     <View style={{ flex: 1 }}>
       <T v="h3">{name}</T>
@@ -225,11 +250,11 @@ export const Loading = ({ color = colors.beet }: { color?: string }) => (
 );
 
 /** Page title, with a back button on screens opened from another one. */
-export const Header = ({ title, back, right }: { title: string; back?: boolean; right?: React.ReactNode }) => {
+export const Header = ({ title, back, right, full }: { title: string; back?: boolean; right?: React.ReactNode; full?: boolean }) => {
   const navigation = useNavigation<any>();
   const { top } = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: top + 22 }]}>
+    <View style={[styles.header, full && fullPage, { paddingTop: top + 22 }]}>
       {back && (
         <View style={{ marginLeft: -10 }}>
           <IconButton
@@ -247,6 +272,8 @@ export const Header = ({ title, back, right }: { title: string; back?: boolean; 
 
 /** Keeps content a readable width on big screens. */
 export const page: ViewStyle = { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 22 };
+/** For pages of photos, which can use the whole window. */
+export const fullPage: ViewStyle = { width: '100%', maxWidth: 1560, alignSelf: 'center', paddingHorizontal: 22 };
 export const screen: ViewStyle = { flex: 1, backgroundColor: colors.white };
 
 const type = StyleSheet.create({
@@ -271,7 +298,8 @@ const styles = StyleSheet.create({
   emptyPlate: { backgroundColor: colors.petal, alignItems: 'center', justifyContent: 'center' },
   avatar: { backgroundColor: colors.petal, alignItems: 'center', justifyContent: 'center' },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
-  segments: { flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: colors.petal },
+  chosenRow: { backgroundColor: colors.petal, borderRadius: 16, marginHorizontal: -10, paddingHorizontal: 10 },
+  segments: { flexDirection: 'row', width: '100%', maxWidth: 560, padding: 4, borderRadius: 14, backgroundColor: colors.petal },
   segment: { flex: 1, minHeight: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 21, backgroundColor: colors.petal },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingVertical: 6 },

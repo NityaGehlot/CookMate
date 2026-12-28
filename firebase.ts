@@ -2,7 +2,6 @@ import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, setDoc, deleteDoc, collection, getDocs, Firestore } from 'firebase/firestore';
 import { enableIndexedDbPersistence, enableNetwork } from 'firebase/firestore';
-import { getStorage } from "firebase/storage";
 
 // src/utils/firestoreHelpers.ts
 
@@ -26,8 +25,6 @@ export const db = getFirestore(app);
 
 // Initialize Firestore
 const firestore = getFirestore(app);
-
-export const storage = getStorage(app);
 
 // Enable offline persistence
 enableIndexedDbPersistence(firestore)

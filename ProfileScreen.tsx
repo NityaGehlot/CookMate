@@ -5,10 +5,11 @@ import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { useFavorites } from './FavoritesContext';
 import { useHistory } from './HistoryContext';
-import RecipeCard from './RecipeCard';
+import { MoreToCook, RecipeGrid } from './RecipeGrid';
 import { showDialog } from './Dialog';
 import { ProfileTop } from './ProfileParts';
-import { Button, Header, IconButton, Loading, Notice, page, screen, Segments } from './ui';
+import { Button, fullPage, Header, IconButton, Loading, Notice, screen, Segments } from './ui';
+import { useWide } from './theme';
 import { Recipe } from './types';
 
 type Section = 'uploads' | 'favorites' | 'history';
@@ -21,6 +22,7 @@ const ProfileScreen = () => {
   const [me, setMe] = useState<any>(null);
   const [uploads, setUploads] = useState<Recipe[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const wide = useWide();
   const user = auth.currentUser;
 
   const load = useCallback(async () => {
@@ -61,15 +63,16 @@ const ProfileScreen = () => {
     <View style={screen}>
       <Header
         title="Profile"
+        full
         right={
           <>
             <IconButton icon="search" label="Find people" onPress={() => navigation.navigate('SearchUserScreen')} />
-            <IconButton icon="chatbubble-outline" label="Messages" onPress={() => navigation.navigate('MessagesScreen')} />
+            {!wide && <IconButton icon="chatbubble-outline" label="Messages" onPress={() => navigation.navigate('MessagesScreen')} />}
             <IconButton icon="log-out-outline" label="Log out" onPress={confirmLogOut} />
           </>
         }
       />
-      <ScrollView contentContainerStyle={[page, { paddingBottom: 40 }]}>
+      <ScrollView contentContainerStyle={[fullPage, { paddingBottom: 40 }]}>
         <ProfileTop
           name={me?.username || user?.email?.split('@')[0] || 'You'}
           picture={me?.profilePicture}
@@ -84,26 +87,17 @@ const ProfileScreen = () => {
           onChange={setSection}
           options={[{ key: 'uploads', label: 'Shared' }, { key: 'favorites', label: 'Saved' }, { key: 'history', label: 'History' }]}
         />
-        <View style={{ marginTop: 14 }}>
-          {section === 'uploads' && uploads && uploads.length > 0 && (
-            <Button label="Share a recipe" icon="add" kind="quiet" onPress={upload} style={{ marginBottom: 6 }} />
-          )}
+        <View style={{ marginTop: 20 }}>
           {section !== 'uploads' && list.length > 0 && (
             <Button
               label="Search and filter"
               icon="search"
               kind="quiet"
               onPress={() => navigation.navigate(section === 'favorites' ? 'Favorite' : 'History')}
-              style={{ marginBottom: 6 }}
+              style={{ marginBottom: 18, alignSelf: 'flex-start' }}
             />
           )}
-          {list.map((recipe) => (
-            <RecipeCard
-              key={recipe.id}
-              recipe={recipe}
-              onRemove={section === 'history' ? () => removeHistory(recipe.id) : undefined}
-            />
-          ))}
+          <RecipeGrid recipes={list} onRemove={section === 'history' ? (recipe) => removeHistory(recipe.id) : undefined} />
           {list.length === 0 && (
             section === 'favorites' ? <Notice title="Nothing saved yet" message="Tap the heart on any recipe to keep it here." action="Find a recipe" onPress={findRecipe} />
             : section === 'history' ? <Notice title="No history yet" message="Recipes you open show up here so you can find them again." action="Find a recipe" onPress={findRecipe} />
@@ -111,6 +105,7 @@ const ProfileScreen = () => {
             : !uploads ? <Loading />
             : <Notice title="Share your first recipe" message="Recipes you share show up here and in Explore." action="Share a recipe" onPress={upload} />
           )}
+          {list.length < 6 && <MoreToCook title={section === 'uploads' ? 'Need an idea?' : 'More to cook'} />}
         </View>
       </ScrollView>
     </View>

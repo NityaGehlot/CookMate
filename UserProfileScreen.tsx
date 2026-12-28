@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
-import RecipeCard from './RecipeCard';
+import { MoreToCook, RecipeGrid } from './RecipeGrid';
 import { showDialog } from './Dialog';
+import { setFollowing } from './UserService';
 import { ProfileTop } from './ProfileParts';
-import { Button, Header, Loading, Notice, page, screen, Segments } from './ui';
+import { Button, fullPage, Header, Loading, Notice, screen, Segments } from './ui';
 import { Recipe } from './types';
 
 const UserProfileScreen = () => {
@@ -49,9 +50,7 @@ const UserProfileScreen = () => {
   const toggleFollow = async () => {
     setBusy(true);
     try {
-      const change = isFollowing ? arrayRemove : arrayUnion;
-      await updateDoc(doc(firestore, 'users', myId), { following: change(userId) });
-      await updateDoc(doc(firestore, 'users', userId), { followers: change(myId) });
+      await setFollowing(userId, !isFollowing);
       setPerson((prev: any) => ({
         ...prev, followers: isFollowing ? followers.filter((id) => id !== myId) : [...followers, myId],
       }));
@@ -67,8 +66,8 @@ const UserProfileScreen = () => {
 
   return (
     <View style={screen}>
-      <Header title={person ? name : 'Profile'} back />
-      <ScrollView contentContainerStyle={[page, { paddingBottom: 40 }]}>
+      <Header title={person ? name : 'Profile'} back full />
+      <ScrollView contentContainerStyle={[fullPage, { paddingBottom: 40 }]}>
         {failed ? <Notice title="Couldn't load this profile" message="Check your connection and try again." action="Try again" onPress={load} />
           : !person ? <Loading /> : (
           <>
@@ -82,7 +81,7 @@ const UserProfileScreen = () => {
               ]}
             >
               {userId !== myId && (
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 16, maxWidth: 420 }}>
                   <Button
                     label={isFollowing ? 'Unfollow' : 'Follow'}
                     kind={isFollowing ? 'quiet' : 'primary'}
@@ -101,14 +100,15 @@ const UserProfileScreen = () => {
               onChange={setSection}
               options={[{ key: 'uploads', label: 'Shared' }, { key: 'favorites', label: 'Saved' }]}
             />
-            <View style={{ marginTop: 14 }}>
-              {list.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}
+            <View style={{ marginTop: 20 }}>
+              <RecipeGrid recipes={list} />
               {list.length === 0 && (
                 <Notice
                   title={section === 'uploads' ? 'Nothing shared yet' : 'Nothing saved yet'}
                   message={section === 'uploads' ? `Recipes ${name} shares will show up here.` : `Recipes ${name} saves will show up here.`}
                 />
               )}
+              {list.length < 6 && <MoreToCook />}
             </View>
           </>
         )}

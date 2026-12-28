@@ -2,28 +2,24 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import PeopleList from './PeopleList';
-import { Person, searchUsersByPartialUsername } from './UserService';
+import { getAllCooks, Person, searchUsersByPartialUsername } from './UserService';
 import { Field, Header, Notice, page, screen } from './ui';
 
 const SearchUserScreen = () => {
   const navigation = useNavigation<any>();
   const [text, setText] = useState('');
-  const [people, setPeople] = useState<Person[] | null>([]);
+  const [people, setPeople] = useState<Person[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setFailed(false);
-    if (!text.trim()) {
-      setPeople([]);
-      return;
-    }
     let current = true;
     setPeople(null);
     // Wait for a pause in typing before searching
     const timer = setTimeout(async () => {
       try {
-        const found = await searchUsersByPartialUsername(text);
+        const found = text.trim() ? await searchUsersByPartialUsername(text) : await getAllCooks();
         if (current) setPeople(found);
       } catch (error) {
         console.error('Searching people failed:', error);
@@ -47,7 +43,7 @@ const SearchUserScreen = () => {
         failed={failed}
         onRetry={() => setAttempt(attempt + 1)}
         onOpen={({ uid }) => navigation.navigate('UserProfile', { userId: uid })}
-        empty={text.trim() ? <Notice title={`No one called "${text.trim()}"`} message="Check the spelling, or try part of the name." /> : null}
+        empty={text.trim() ? <Notice title={`No one called "${text.trim()}"`} message="Check the spelling, or try part of the name." /> : <Notice title="You follow everyone" message="New cooks show up here as they join." />}
       />
     </View>
   );

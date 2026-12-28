@@ -1,22 +1,16 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { addDoc, collection } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import * as ImagePicker from 'expo-image-picker';
-import { auth, firestore, storage } from './firebase';
+import { auth, firestore } from './firebase';
+import { toRecipePhoto } from './photo';
 import { showDialog, showToast } from './Dialog';
-import { Button, Field, Header, page, Plate, screen, T } from './ui';
-import { colors } from './theme';
+import { Button, Field, fullPage, Header, Photo, screen, T } from './ui';
+import { colors, useWide } from './theme';
 
 const digits = (text: string) => text.replace(/[^0-9]/g, '');
-
-const uploadImage = async (uri: string, userId: string) => {
-  const blob = await (await fetch(uri)).blob();
-  const target = ref(storage, `uploadedRecipeImages/${userId}/upload_${Date.now()}.jpg`);
-  await uploadBytes(target, blob);
-  return getDownloadURL(target);
-};
 
 export default function UploadRecipeScreen() {
   const navigation = useNavigation<any>();
@@ -25,7 +19,8 @@ export default function UploadRecipeScreen() {
   const [instructions, setInstructions] = useState('');
   const [servings, setServings] = useState('');
   const [minutes, setMinutes] = useState('');
-  const [imageUri, setImageUri] = useState('');
+  const [photo, setPhoto] = useState('');
+  const wide = useWide();
   const [busy, setBusy] = useState(false);
 
   const pickImage = async () => {
@@ -36,16 +31,18 @@ export default function UploadRecipeScreen() {
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.8 });
-      if (!result.canceled && result.assets.length) setImageUri(result.assets[0].uri);
+      if (result.canceled || !result.assets.length) return;
+      const { uri, width, height } = result.assets[0];
+      setPhoto(await toRecipePhoto(uri, width, height));
     } catch (error) {
       console.error('Picking a photo failed:', error);
-      showDialog({ title: "Couldn't open your photos", message: 'Try again, or choose a different photo.' });
+      showDialog({ title: "Couldn't use that photo", message: 'Choose a JPG or PNG picture and try again.' });
     }
   };
 
   const share = async () => {
     const missing = [
-      !imageUri && 'a photo', !title.trim() && 'a name', !Number(servings) && 'servings', !Number(minutes) && 'time',
+      !photo && 'a photo', !title.trim() && 'a name', !Number(servings) && 'servings', !Number(minutes) && 'time',
       !ingredients.trim() && 'ingredients', !instructions.trim() && 'steps',
     ].filter(Boolean);
     if (missing.length) {
@@ -57,14 +54,13 @@ export default function UploadRecipeScreen() {
     setBusy(true);
     try {
       const userId = auth.currentUser!.uid;
-      const image = await uploadImage(imageUri, userId);
       await addDoc(collection(firestore, 'users', userId, 'uploadedRecipes'), {
         title: title.trim(),
         ingredients: ingredients.trim(),
         instructions: instructions.trim(),
         servings: Number(servings),
         readyInMinutes: Number(minutes),
-        image,
+        image: photo,
         createdAt: new Date(),
         likes: 0,
       });
@@ -80,17 +76,28 @@ export default function UploadRecipeScreen() {
 
   return (
     <View style={screen}>
-      <Header title="Share a recipe" back />
-      <ScrollView contentContainerStyle={[page, { gap: 20, paddingBottom: 48 }]} keyboardShouldPersistTaps="handled">
+      <Header title="Share a recipe" back full />
+      <ScrollView contentContainerStyle={[fullPage, wide && { flexDirection: 'row', gap: 48 }, { paddingBottom: 48 }]} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={imageUri ? 'Change photo' : 'Add a photo'}
+          accessibilityLabel={photo ? 'Change photo' : 'Add a photo'}
           onPress={pickImage}
-          style={{ alignSelf: 'center', alignItems: 'center', gap: 10 }}
+          style={({ pressed }) => [wide ? { width: '42%', maxWidth: 520 } : { marginBottom: 20 }, pressed && { opacity: 0.8 }]}
         >
-          <Plate uri={imageUri} size={190} />
-          <T v="strong" color={colors.beet}>{imageUri ? 'Change photo' : 'Add a photo'}</T>
+          {photo ? (
+            <>
+              <Photo uri={photo} style={[styles.photo, { aspectRatio: wide ? 4 / 5 : 4 / 3 }]} />
+              <View style={styles.change}><T v="strong" color={colors.beet}>Change photo</T></View>
+            </>
+          ) : (
+            <View style={[styles.photo, styles.empty, { aspectRatio: wide ? 4 / 5 : 4 / 3 }]}>
+              <Ionicons name="camera" size={44} color={colors.beet} />
+              <T v="h2" color={colors.beet}>Add a photo</T>
+              <T color={colors.mute} style={{ textAlign: 'center' }}>Show off the finished dish. JPG or PNG.</T>
+            </View>
+          )}
         </Pressable>
+        <View style={{ flex: wide ? 1 : undefined, maxWidth: 760, gap: 20 }}>
         <Field label="Name" value={title} onChangeText={setTitle} placeholder="Grandma's lentil soup" />
         <View style={{ flexDirection: 'row', gap: 14 }}>
           <View style={{ flex: 1 }}>
@@ -103,7 +110,17 @@ export default function UploadRecipeScreen() {
         <Field label="Ingredients, one per line" value={ingredients} onChangeText={setIngredients} placeholder={'2 cups red lentils\n1 onion, diced'} multiline />
         <Field label="Steps, one per line" value={instructions} onChangeText={setInstructions} placeholder={'Rinse the lentils.\nSoften the onion in oil.'} multiline />
         <Button label="Share recipe" busy={busy} onPress={share} />
+        </View>
       </ScrollView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  photo: { width: '100%', borderRadius: 24 },
+  empty: {
+    alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24,
+    borderWidth: 2, borderStyle: 'dashed', borderColor: colors.beet, backgroundColor: colors.petal,
+  },
+  change: { position: 'absolute', left: 16, top: 16, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.white },
+});

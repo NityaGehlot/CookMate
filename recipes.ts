@@ -1,6 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { doc, getDoc, getDocs, collection, runTransaction } from 'firebase/firestore';
 import { firestore } from './firebase';
+import { fetchRecipeApi } from './recipeApi';
 import { useFavorites } from './FavoritesContext';
 import { showDialog } from './Dialog';
 import { Recipe } from './types';
@@ -16,6 +17,15 @@ export const toRecipe = (r: any): Recipe => ({
   mealType: r.dishTypes?.[0] || '',
   diets: Array.isArray(r.diets) ? r.diets : [],
 });
+
+let ideas: Promise<Recipe[]> | undefined;
+
+/** A mix of recipes to browse. Loaded once per visit and shared by every screen, to spare the daily quota. */
+export const getRecipeIdeas = (): Promise<Recipe[]> => {
+  ideas ??= fetchRecipeApi('/recipes/random', { number: 24 }).then((data) => data.recipes.map(toRecipe));
+  ideas.catch(() => { ideas = undefined; }); // Try again next time
+  return ideas;
+};
 
 /** Spoonacular ids are numbers. Recipes people upload get a random id with letters. */
 export const isUploadedId = (id: number | string) => !/^\d+$/.test(String(id));

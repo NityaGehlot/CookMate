@@ -8,16 +8,18 @@ type Props = {
   failed?: boolean;
   onRetry?: () => void;
   onOpen: (person: Person) => void;
+  /** The person whose chat is open beside the list. */
+  chosen?: string;
   empty: React.ReactElement | null;
 };
 
-const PeopleList = ({ people, failed, onRetry, onOpen, empty }: Props) => (
+const PeopleList = ({ people, failed, onRetry, onOpen, chosen, empty }: Props) => (
   <FlatList
     data={failed ? [] : people ?? []}
     keyExtractor={(person) => person.uid}
     keyboardShouldPersistTaps="handled"
     contentContainerStyle={[page, { paddingBottom: 40 }]}
-    renderItem={({ item }) => <UserRow name={item.username} detail={followerText(item.followersCount)} onPress={() => onOpen(item)} />}
+    renderItem={({ item }) => <UserRow name={item.username} detail={followerText(item.followersCount)} chosen={item.uid === chosen} onPress={() => onOpen(item)} />}
     ListEmptyComponent={
       failed ? <Notice title="Couldn't load people" message="Check your connection and try again." action="Try again" onPress={onRetry} />
         : !people ? <Loading /> : empty

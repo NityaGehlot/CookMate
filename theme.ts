@@ -20,5 +20,16 @@ export const fonts = {
   strong: 'NunitoSans_700Bold',
 };
 
-/** True when there's room for wider layouts. */
-export const useWide = () => useWindowDimensions().width >= 900;
+export const useWindowWidth = () => useWindowDimensions().width;
+
+/** True on computers: the menu moves to the left side and pages use wider layouts. */
+export const useWide = () => useWindowWidth() >= 900;
+
+/** Widths of the menu on the left: with names, or just icons on smaller windows. */
+export const sideNav = { full: 244, icons: 76, fullFrom: 1240 };
+
+/** How much of the window is left for the page beside the menu. */
+export const useContentWidth = () => {
+  const width = useWindowWidth();
+  return width < 900 ? width : width - (width >= sideNav.fullFrom ? sideNav.full : sideNav.icons);
+};

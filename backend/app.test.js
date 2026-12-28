@@ -49,11 +49,11 @@ test('refuses other Spoonacular paths and drops unknown parameters', async (t) =
   assert.equal((await get('/recipes/abc/information')).status, 404);
   await get('/recipes/complexSearch?query=soup&number=100&fillIngredients=true');
   const params = new URL(calls[0].url).searchParams;
-  assert.equal(params.get('number'), '10');
+  assert.equal(params.get('number'), '24');
   assert.equal(params.has('fillIngredients'), false);
 });
 
-test('reuses searches and details for an hour, but not random recipes', async (t) => {
+test('reuses answers for an hour', async (t) => {
   let time = 1_000_000;
   const { get, calls } = await start(t, { now: () => time });
   await get('/recipes/7/information');
@@ -64,17 +64,17 @@ test('reuses searches and details for an hour, but not random recipes', async (t
   assert.equal(calls.length, 2);
   await get('/recipes/random?number=1');
   await get('/recipes/random?number=1');
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3);
 });
 
 test('limits each user per day', async (t) => {
   let time = 0;
   const { get } = await start(t, { dailyLimit: 1, now: () => time });
-  assert.equal((await get('/recipes/random')).status, 200);
-  assert.equal((await get('/recipes/random')).status, 429);
-  assert.equal((await get('/recipes/random', 'user-2')).status, 200);
+  assert.equal((await get('/recipes/1/information')).status, 200);
+  assert.equal((await get('/recipes/2/information')).status, 429);
+  assert.equal((await get('/recipes/2/information', 'user-2')).status, 200);
   time += 24 * 60 * 60 * 1000;
-  assert.equal((await get('/recipes/random')).status, 200);
+  assert.equal((await get('/recipes/3/information')).status, 200);
 });
 
 test('reports a used-up Spoonacular quota and does not cache failures', async (t) => {

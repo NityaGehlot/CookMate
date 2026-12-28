@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import RecipeCard from './RecipeCard';
+import { MoreToCook, RecipeGrid } from './RecipeGrid';
 import SearchRecipe from './SearchRecipe';
-import { Header, Notice, page, screen } from './ui';
+import { fullPage, Header, Notice, screen } from './ui';
 import { Filters, matchesFilters, noFilters } from './recipes';
 import { Recipe } from './types';
 
@@ -24,31 +24,24 @@ const RecipeLibrary = ({ title, recipes, emptyTitle, emptyMessage, onRemove }: P
 
   return (
     <View style={screen}>
-      <Header title={title} back />
-      <FlatList
-        data={shown}
-        keyExtractor={(item) => String(item.id)}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[page, { paddingBottom: 40 }]}
-        ListHeaderComponent={
-          recipes.length ? (
-            <View style={{ marginBottom: 8 }}>
-              <SearchRecipe
-                placeholder={`Search ${title.toLowerCase()}`}
-                text={text} setText={setText}
-                filters={filters} setFilters={setFilters}
-                onClear={() => setFilters(noFilters)}
-              />
-            </View>
-          ) : null
-        }
-        renderItem={({ item }) => <RecipeCard recipe={item} onRemove={onRemove && (() => onRemove(item))} />}
-        ListEmptyComponent={
-          recipes.length
-            ? <Notice title="No matches" message="Try a shorter name or fewer filters." action="Clear search" onPress={() => { setText(''); setFilters(noFilters); }} />
-            : <Notice title={emptyTitle} message={emptyMessage} action="Find a recipe" onPress={() => navigation.navigate('Main', { screen: 'Home' })} />
-        }
-      />
+      <Header title={title} back full />
+      <ScrollView contentContainerStyle={[fullPage, { paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
+        {recipes.length > 0 && (
+          <View style={{ marginBottom: 20, maxWidth: 620 }}>
+            <SearchRecipe
+              placeholder={`Search ${title.toLowerCase()}`}
+              text={text} setText={setText}
+              filters={filters} setFilters={setFilters}
+              onClear={() => setFilters(noFilters)}
+            />
+          </View>
+        )}
+        <RecipeGrid recipes={shown} onRemove={onRemove} />
+        {recipes.length === 0
+          ? <Notice title={emptyTitle} message={emptyMessage} action="Find a recipe" onPress={() => navigation.navigate('Main', { screen: 'Home' })} />
+          : shown.length === 0 && <Notice title="No matches" message="Try a shorter name or fewer filters." action="Clear search" onPress={() => { setText(''); setFilters(noFilters); }} />}
+        {recipes.length < 6 && <MoreToCook />}
+      </ScrollView>
     </View>
   );
 };
