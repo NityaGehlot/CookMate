@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-    Text, TextInput, View, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, ImageBackground 
+    Text, TextInput, View, StyleSheet, TouchableOpacity, ActivityIndicator, Modal, ImageBackground, ScrollView 
 } from 'react-native';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, User } from 'firebase/auth';
 import { collection, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
@@ -108,7 +108,10 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
         <ImageBackground
             source={require('./assets/images/backgroundOne.jpeg')}
             style={styles.container}
+            imageStyle={styles.backgroundImage}
+            resizeMode="cover"
         >
+            <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
             <View style={styles.overlay}>
 
                 <Image 
@@ -123,7 +126,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
                 {isSignUp && (
                     <View style={styles.inputContainer}>
-                        <FontAwesome5 name="user" size={20} color="white" style={styles.icon} />
+                        <FontAwesome5 name="user" size={20} color="#6200EE" style={styles.icon} />
                         <TextInput
                             style={styles.input}
                             placeholder="Username"
@@ -204,6 +207,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                 </Modal>
 
             </View>
+            </ScrollView>
         </ImageBackground>
     );
 };
@@ -212,13 +216,23 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        justifyContent: 'flex-start',
-        paddingTop: 100,
-        padding: 20,
         backgroundColor: 'rgba(0, 0, 0, 0.7)', // Background should be transparent to allow the image to show through
     },
+    // On the web the photo otherwise keeps its own pixel size and leaves a gap on wide screens
+    backgroundImage: {
+        width: '100%',
+        height: '100%',
+    },
+    // Scrolls when the form is taller than the screen
+    scrollContent: {
+        flexGrow: 1,
+        paddingTop: 100,
+        padding: 20,
+    },
     overlay: {
-        flex: 1,
+        width: '100%',
+        maxWidth: 420, // Keeps the form a readable width on tablets and desktops
+        alignSelf: 'center',
         // backgroundColor: 'rgba(0, 0, 0, 0.4)', // Optional overlay to darken the image for readability
         borderRadius: 10,
     },
@@ -323,6 +337,7 @@ const styles = StyleSheet.create({
     },
     modalContent: {
         width: '80%',
+        maxWidth: 400,
         backgroundColor: '#fff',
         padding: 20,
         borderRadius: 10,
