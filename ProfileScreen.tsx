@@ -1,12 +1,14 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { useFavorites } from './FavoritesContext';
 import { useHistory } from './HistoryContext';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
-import { showDialog } from './Dialog';
+import { showDialog, showToast } from './Dialog';
+import { choosePhoto, toProfilePicture } from './photo';
+import { rememberPicture, usePicture } from './pictures';
 import { ProfileTop } from './ProfileParts';
 import { Button, fullPage, Header, IconButton, Loading, Notice, screen, Segments } from './ui';
 import { useWide } from './theme';
@@ -23,7 +25,9 @@ const ProfileScreen = () => {
   const [uploads, setUploads] = useState<Recipe[] | null>(null);
   const [failed, setFailed] = useState(false);
   const wide = useWide();
+  const [savingPicture, setSavingPicture] = useState(false);
   const user = auth.currentUser;
+  const picture = usePicture(user?.uid);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -33,6 +37,7 @@ const ProfileScreen = () => {
         getDoc(doc(firestore, 'users', user.uid)),
         getDocs(collection(firestore, 'users', user.uid, 'uploadedRecipes')),
       ]);
+      rememberPicture(user.uid, profile.data());
       setMe(profile.data() ?? {});
       setUploads(recipes.docs.map((recipe) => ({ ...(recipe.data() as Recipe), id: recipe.id, uploaderId: user.uid })));
     } catch (error) {
@@ -42,6 +47,25 @@ const ProfileScreen = () => {
   }, [user]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const savePicture = async (profilePicture: string) => {
+    setSavingPicture(true);
+    try {
+      await setDoc(doc(firestore, 'users', user!.uid), { profilePicture }, { merge: true });
+      rememberPicture(user!.uid, { profilePicture });
+      showToast(profilePicture ? 'Profile photo saved' : 'Profile photo removed');
+    } catch (error) {
+      console.error('Saving a profile photo failed:', error);
+      showDialog({ title: profilePicture ? "Couldn't save your photo" : "Couldn't remove your photo", message: 'Check your connection and try again.' });
+    } finally {
+      setSavingPicture(false);
+    }
+  };
+
+  const changePicture = async () => {
+    const chosen = await choosePhoto(toProfilePicture, { aspect: [1, 1] });
+    if (chosen) savePicture(chosen);
+  };
 
   const followers: string[] = me?.followers ?? [];
   const following: string[] = me?.following ?? [];
@@ -75,13 +99,19 @@ const ProfileScreen = () => {
       <ScrollView contentContainerStyle={[fullPage, { paddingBottom: 40 }]}>
         <ProfileTop
           name={me?.username || user?.email?.split('@')[0] || 'You'}
-          picture={me?.profilePicture}
+          uid={user?.uid ?? ''}
+          onChangePicture={changePicture}
           counts={[
             { label: 'following', value: following.length, onPress: () => showPeople('following') },
             { label: followers.length === 1 ? 'follower' : 'followers', value: followers.length, onPress: () => showPeople('followers') },
             { label: 'shared', value: uploads?.length ?? 0 },
           ]}
-        />
+        >
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+            <Button label={picture ? 'Change photo' : 'Add a profile photo'} kind="quiet" busy={savingPicture} onPress={changePicture} style={{ minHeight: 44 }} />
+            {picture && !savingPicture && <Button label="Remove photo" kind="quiet" onPress={() => savePicture('')} style={{ minHeight: 44 }} />}
+          </View>
+        </ProfileTop>
         <Segments
           value={section}
           onChange={setSection}

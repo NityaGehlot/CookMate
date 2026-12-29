@@ -67,7 +67,7 @@ const ShareSheet = ({ recipe, visible, onClose }: Props) => {
           <ScrollView>
             {failed ? <T style={{ paddingVertical: 12 }}>Couldn't load your friends. Check your connection and try again.</T>
               : !friends ? <Loading />
-              : friends.length ? friends.map((person) => <UserRow key={person.uid} name={person.username} onPress={() => send(person)} />)
+              : friends.length ? friends.map((person) => <UserRow key={person.uid} uid={person.uid} name={person.username} onPress={() => send(person)} />)
               : (
                 <>
                   <T color={colors.mute} style={{ paddingVertical: 8 }}>You can send recipes to people who follow you back.</T>

@@ -45,7 +45,7 @@ const RecipeCard = ({ recipe, onRemove }: Props) => {
           onPress={() => navigation.navigate('UserProfile', { userId: recipe.uploaderId })}
           style={styles.cook}
         >
-          <Avatar name={recipe.uploaderUsername} size={24} />
+          <Avatar uid={recipe.uploaderId} name={recipe.uploaderUsername} size={24} />
           <T v="meta" color={colors.mute} numberOfLines={1} style={{ flexShrink: 1 }}>{recipe.uploaderUsername}</T>
         </Pressable>
       )}

@@ -6,6 +6,7 @@ import { auth, firestore } from './firebase';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
 import { showDialog } from './Dialog';
 import { setFollowing } from './UserService';
+import { rememberPicture } from './pictures';
 import { ProfileTop } from './ProfileParts';
 import { Button, fullPage, Header, Loading, Notice, screen, Segments } from './ui';
 import { Recipe } from './types';
@@ -34,6 +35,7 @@ const UserProfileScreen = () => {
       setFollowsMe((data?.following ?? []).includes(myId));
       setUploads(shared.docs.map((r) => ({ ...(r.data() as Recipe), id: r.id, uploaderId: userId })));
       setFavorites(saved.docs.map((r) => ({ ...(r.data() as Recipe), id: r.id })));
+      rememberPicture(userId, data);
       setPerson(data ?? {});
     } catch (error) {
       console.error('Loading a profile failed:', error);
@@ -73,7 +75,7 @@ const UserProfileScreen = () => {
           <>
             <ProfileTop
               name={name}
-              picture={person.profilePicture}
+              uid={userId}
               counts={[
                 { label: 'following', value: person.following?.length ?? 0 },
                 { label: followers.length === 1 ? 'follower' : 'followers', value: followers.length },

@@ -39,7 +39,7 @@ const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean;
           style={column ? { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 } : { alignItems: 'center', gap: 6 }}
         >
           <View style={!column && { borderRadius: 40, backgroundColor: colors.white }}>
-            <Avatar name={cook.username} size={column ? 44 : 60} />
+            <Avatar uid={cook.uid} name={cook.username} size={column ? 44 : 60} />
           </View>
           <View style={column ? { flex: 1 } : { alignItems: 'center' }}>
             <T v="strong" numberOfLines={1}>{cook.username}</T>

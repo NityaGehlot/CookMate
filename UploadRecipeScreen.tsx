@@ -3,9 +3,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { addDoc, collection } from 'firebase/firestore';
-import * as ImagePicker from 'expo-image-picker';
 import { auth, firestore } from './firebase';
-import { toRecipePhoto } from './photo';
+import { choosePhoto, toRecipePhoto } from './photo';
 import { showDialog, showToast } from './Dialog';
 import { Button, Field, fullPage, Header, Photo, screen, T } from './ui';
 import { colors, useWide } from './theme';
@@ -24,20 +23,8 @@ export default function UploadRecipeScreen() {
   const [busy, setBusy] = useState(false);
 
   const pickImage = async () => {
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        showDialog({ title: 'CookMate needs your photos', message: "Allow photo access in your device's settings to add a picture." });
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.8 });
-      if (result.canceled || !result.assets.length) return;
-      const { uri, width, height } = result.assets[0];
-      setPhoto(await toRecipePhoto(uri, width, height));
-    } catch (error) {
-      console.error('Picking a photo failed:', error);
-      showDialog({ title: "Couldn't use that photo", message: 'Choose a JPG or PNG picture and try again.' });
-    }
+    const chosen = await choosePhoto(toRecipePhoto);
+    if (chosen) setPhoto(chosen);
   };
 
   const share = async () => {

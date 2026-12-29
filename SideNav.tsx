@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
+import { usePicture } from './pictures';
 import { getPeople, Person } from './UserService';
 import { Avatar, T } from './ui';
 import { colors, fonts, sideNav, useWindowWidth } from './theme';
@@ -30,6 +31,7 @@ const SideNav = ({ current, onGo }: Props) => {
   const full = useWindowWidth() >= sideNav.fullFrom;
   const [following, setFollowing] = useState<Person[]>([]);
   const uid = auth.currentUser?.uid;
+  const picture = usePicture(uid);
 
   useEffect(() => {
     if (!uid) return;
@@ -61,7 +63,9 @@ const SideNav = ({ current, onGo }: Props) => {
               onPress={() => onGo(screen, { tab })}
               style={({ hovered }: any) => [styles.item, !full && styles.centered, hovered && { backgroundColor: colors.petal }]}
             >
-              <Ionicons name={(on ? icon : `${icon}-outline`) as any} size={26} color={on ? colors.beet : colors.aubergine} />
+              {screen === 'Profile' && picture
+                ? <View style={[styles.me, on && { borderColor: colors.beet }]}><Avatar uid={uid} size={26} /></View>
+                : <Ionicons name={(on ? icon : `${icon}-outline`) as any} size={26} color={on ? colors.beet : colors.aubergine} />}
               {full && (
                 <T color={on ? colors.beet : colors.aubergine} style={{ fontFamily: on ? fonts.strong : fonts.body, fontSize: 17 }}>{label}</T>
               )}
@@ -90,7 +94,7 @@ const SideNav = ({ current, onGo }: Props) => {
                 onPress={() => onGo('UserProfile', { params: { userId: id } })}
                 style={({ hovered }: any) => [styles.item, !full && styles.centered, hovered && { backgroundColor: colors.petal }]}
               >
-                <Avatar name={username} size={30} />
+                <Avatar uid={id} name={username} size={30} />
                 {full && <T numberOfLines={1} style={{ flex: 1 }}>{username}</T>}
               </Pressable>
             ))}
@@ -106,6 +110,7 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, marginBottom: 20 },
   centered: { justifyContent: 'center', paddingHorizontal: 0 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 48, paddingHorizontal: 12, borderRadius: 12 },
+  me: { margin: -4, padding: 2, borderRadius: 17, borderWidth: 2, borderColor: 'transparent' },
   share: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     minHeight: 50, marginTop: 14, borderRadius: 14, backgroundColor: colors.beet,

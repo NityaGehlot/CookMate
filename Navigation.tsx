@@ -3,7 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { T } from './ui';
+import { auth } from './firebase';
+import { usePicture } from './pictures';
+import { Avatar, T } from './ui';
 import { colors, fonts, useWide } from './theme';
 
 const icons: Record<string, [string, string]> = {
@@ -17,6 +19,8 @@ const icons: Record<string, [string, string]> = {
 export const NavigationBar = ({ state, navigation }: BottomTabBarProps) => {
   const insets = useSafeAreaInsets();
   const wide = useWide();
+  const uid = auth.currentUser?.uid;
+  const picture = usePicture(uid);
 
   const tabs = state.routes.map((route, index) => {
     const on = state.index === index;
@@ -33,7 +37,9 @@ export const NavigationBar = ({ state, navigation }: BottomTabBarProps) => {
         }}
         style={styles.item}
       >
-        <Ionicons name={icons[route.name][on ? 0 : 1] as any} size={25} color={color} />
+        {route.name === 'Profile' && picture
+          ? <View style={[styles.me, on && { borderColor: colors.beet }]}><Avatar uid={uid} size={21} /></View>
+          : <Ionicons name={icons[route.name][on ? 0 : 1] as any} size={25} color={color} />}
         <T v="meta" color={color} style={styles.label}>{route.name}</T>
       </Pressable>
     );
@@ -65,5 +71,6 @@ const styles = StyleSheet.create({
   items: { flexDirection: 'row', width: '100%', maxWidth: 620, alignSelf: 'center' },
   item: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: fonts.strong, fontSize: 12, lineHeight: 17 },
+  me: { marginVertical: -1, padding: 1, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
   share: { width: 54, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.beet },
 });

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Avatar, T } from './ui';
 import { colors, useWide } from './theme';
 
@@ -8,12 +9,15 @@ type Count = { label: string; value: number; onPress?: () => void };
 /** The top of a profile: picture, name and counts. */
 export const ProfileTop = ({
   name,
-  picture,
+  uid,
+  onChangePicture,
   counts,
   children,
 }: {
   name: string;
-  picture?: string;
+  uid: string;
+  /** On your own profile, tapping the picture changes it. */
+  onChangePicture?: () => void;
   counts: Count[];
   children?: React.ReactNode;
 }) => {
@@ -21,7 +25,10 @@ export const ProfileTop = ({
   return (
     <View style={{ marginBottom: wide ? 32 : 20 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: wide ? 36 : 18 }}>
-        <Avatar name={name} uri={picture} size={wide ? 164 : 88} />
+        <Pressable disabled={!onChangePicture} accessibilityLabel={onChangePicture && 'Change your profile photo'} tabIndex={-1} onPress={onChangePicture}>
+          <Avatar uid={uid} name={name} size={wide ? 164 : 88} />
+          {onChangePicture && <View style={[styles.camera, wide && { right: 8, bottom: 8 }]}><Ionicons name="camera" size={18} color={colors.white} /></View>}
+        </Pressable>
         <View style={{ flex: 1 }}>
           <T v={wide ? 'h1' : 'h2'} numberOfLines={1}>
             {name}
@@ -48,3 +55,10 @@ export const ProfileTop = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  camera: {
+    position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: colors.white,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.beet,
+  },
+});

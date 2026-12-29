@@ -7,6 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dishPicture } from './dish';
 import Tablecloth from './Tablecloth';
+import { usePicture } from './pictures';
 import { colors, fonts } from './theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -175,22 +176,25 @@ export const Plate = ({ uri, title, size, style }: { uri?: string; title?: strin
   );
 };
 
-export const Avatar = ({ name, uri, size = 52 }: { name?: string; uri?: string; size?: number }) =>
-  uri ? <Plate uri={uri} size={size} /> : (
+/** Someone's profile picture, or their first letter if they haven't added one. */
+export const Avatar = ({ uid, name, size = 52 }: { uid?: string; name?: string; size?: number }) => {
+  const picture = usePicture(uid);
+  return picture ? <Plate uri={picture} size={size} /> : (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
       <Text style={{ fontFamily: fonts.heading, fontSize: size * 0.42, color: colors.beet }}>
         {name?.charAt(0).toUpperCase() || '?'}
       </Text>
     </View>
   );
+};
 
-export const UserRow = ({ name, detail, chosen, onPress }: { name: string; detail?: string; chosen?: boolean; onPress: () => void }) => (
+export const UserRow = ({ uid, name, detail, chosen, onPress }: { uid: string; name: string; detail?: string; chosen?: boolean; onPress: () => void }) => (
   <Pressable
     accessibilityRole="button"
     onPress={onPress}
     style={({ pressed }) => [styles.userRow, chosen && styles.chosenRow, pressed && { opacity: 0.6 }]}
   >
-    <Avatar name={name} />
+    <Avatar uid={uid} name={name} />
     <View style={{ flex: 1 }}>
       <T v="h3">{name}</T>
       {detail && <T v="meta" color={colors.mute}>{detail}</T>}

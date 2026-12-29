@@ -137,7 +137,7 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded, write
           return (
             <View key={item.id} style={styles.comment}>
               <Pressable accessibilityRole="link" accessibilityLabel={`${name || 'This cook'}'s profile`} onPress={() => openProfile(item.authorId)}>
-                <Avatar name={name} size={38} />
+                <Avatar uid={item.authorId} name={name} size={38} />
               </Pressable>
               <View style={{ flex: 1 }}>
                 <T v="meta" color={colors.mute}><T v="strong">{name}</T>  {timeAgo(item.createdAt)}</T>

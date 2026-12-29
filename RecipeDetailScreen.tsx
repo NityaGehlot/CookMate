@@ -168,7 +168,7 @@ const RecipeDetailScreen = () => {
             onPress={() => navigation.navigate('UserProfile', { userId: recipeOwnerId })}
             style={[styles.cook, { marginTop: 0, flexShrink: 1 }]}
           >
-            <Avatar name={isMine ? 'You' : ownerName} size={44} />
+            <Avatar uid={recipeOwnerId} name={isMine ? 'You' : ownerName} size={44} />
             <T v="strong" color={colors.white} style={{ flexShrink: 1 }}>Shared by {isMine ? 'you' : ownerName || 'a CookMate cook'}</T>
           </Pressable>
           {!isMine && !following && <Button label="Follow" kind="onColor" onPress={follow} style={{ minHeight: 44 }} />}

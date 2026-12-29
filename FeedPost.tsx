@@ -54,7 +54,7 @@ const FeedPost = ({ recipe, width, height, beside, active, onComment, following,
       {uploaderId && (
         <View>
           <Pressable accessibilityRole="link" accessibilityLabel={`${uploaderUsername}'s profile`} onPress={() => navigation.navigate('UserProfile', { userId: uploaderId })} style={styles.avatar}>
-            <Avatar name={uploaderUsername} size={48} />
+            <Avatar uid={uploaderId} name={uploaderUsername} size={48} />
           </Pressable>
           {!following && (
             <Pressable accessibilityRole="button" accessibilityLabel={`Follow ${uploaderUsername}`} hitSlop={8} onPress={onFollow} style={styles.follow}>

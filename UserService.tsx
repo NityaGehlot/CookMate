@@ -1,14 +1,14 @@
 import { addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
+import { rememberPicture } from './pictures';
 import { CardRecipe, User } from './types';
 
 export type Person = { uid: string; username: string; followersCount: number };
 
-const toPerson = (uid: string, data: any): Person => ({
-  uid,
-  username: data?.username || 'Unknown cook',
-  followersCount: data?.followers?.length ?? 0,
-});
+const toPerson = (uid: string, data: any): Person => {
+  rememberPicture(uid, data);
+  return { uid, username: data?.username || 'Unknown cook', followersCount: data?.followers?.length ?? 0 };
+};
 
 export const followerText = (count: number) => `${count} ${count === 1 ? 'follower' : 'followers'}`;
 
@@ -74,6 +74,7 @@ const sharedAt = (recipe: any) => recipe.createdAt?.toMillis?.() ?? 0;
 export const loadShared = async (): Promise<{ recipes: CardRecipe[]; cooks: Person[]; following: string[] }> => {
   const myId = auth.currentUser?.uid ?? '';
   const others = (await getDocs(collection(firestore, 'users'))).docs.filter((user) => user.id !== myId);
+  others.forEach((user) => rememberPicture(user.id, user.data()));
   const perUser = await Promise.all(
     others.map(async (user) => {
       const recipes = await getDocs(collection(firestore, 'users', user.id, 'uploadedRecipes'));
