@@ -1,39 +1,32 @@
 import { DocumentData, QuerySnapshot, writeBatch } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { isSpoonacularId } from './recipeIds';
+import { isRemovedId } from './recipeIds';
 import { Recipe } from './types';
 
-/**
- * What to keep in someone's Saved or History. Spoonacular's terms only allow keeping
- * a recipe's id, name and photo link, so the rest is loaded again when it's opened.
- */
-export const toStored = (recipe: Recipe): Recipe => {
-  const keep = !isSpoonacularId(recipe.id);
-  return {
-    id: recipe.id,
-    title: recipe.title,
-    image: recipe.image || '',
-    servings: keep ? Number(recipe.servings) || 0 : 0,
-    readyInMinutes: keep ? Number(recipe.readyInMinutes) || 0 : 0,
-    spoonacularScore: 0,
-    mealType: keep ? recipe.mealType || '' : '',
-    diets: keep ? recipe.diets || [] : [],
-  };
-};
+/** What to keep in someone's Saved or History. The rest is loaded when they open it. */
+export const toStored = (recipe: Recipe): Recipe => ({
+  id: recipe.id,
+  title: recipe.title,
+  image: recipe.image || '',
+  servings: Number(recipe.servings) || 0,
+  readyInMinutes: Number(recipe.readyInMinutes) || 0,
+  mealType: recipe.mealType || '',
+  diets: recipe.diets || [],
+});
 
-let tidying: Promise<unknown> = Promise.resolve();
+/** Leaves out recipes CookMate no longer has, which came from Spoonacular. */
+export const withoutRemoved = (saved: QuerySnapshot<DocumentData>) => saved.docs.filter((entry) => !isRemovedId(entry.id));
 
-/** Earlier versions kept more of Spoonacular's recipes than its terms allow. This removes the extra. */
-export const trimStored = (saved: QuerySnapshot<DocumentData>) => {
-  const old = saved.docs.filter((entry) => {
-    const { readyInMinutes, servings, spoonacularScore, mealType, diets, ingredients, instructions } = entry.data();
-    return isSpoonacularId(entry.id) && (readyInMinutes || servings || spoonacularScore || mealType || diets?.length || ingredients || instructions);
-  });
-  if (!old.length) return;
-  // Saved together, one list at a time
-  tidying = tidying.then(() => {
+let deleting: Promise<unknown> = Promise.resolve();
+
+/** Deletes recipes CookMate no longer has from your own Saved or History. */
+export const deleteRemoved = (saved: QuerySnapshot<DocumentData>) => {
+  const removed = saved.docs.filter((entry) => isRemovedId(entry.id));
+  if (!removed.length) return;
+  // Each list is deleted in one go, one list at a time
+  deleting = deleting.then(() => {
     const batch = writeBatch(firestore);
-    old.forEach((entry) => batch.set(entry.ref, toStored({ ...(entry.data() as Recipe), id: entry.id })));
+    removed.forEach((entry) => batch.delete(entry.ref));
     return batch.commit();
-  }).catch((error) => console.error('Tidying saved recipes failed:', error));
+  }).catch((error) => console.error('Deleting old recipes failed:', error));
 };

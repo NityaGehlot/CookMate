@@ -9,7 +9,7 @@ import { loadShared, Person } from './UserService';
 import { useLikes } from './LikesContext';
 import { Chip, fullPage, Loading, Notice, screen, T } from './ui';
 import { useContentWidth } from './theme';
-import { countFilters, Filters, getRecipeIdeas, loadCategory, noFilters, searchRecipes } from './recipes';
+import { countFilters, Filters, getRecipeIdeas, loadCategory, matchesFilters, noFilters, searchRecipes } from './recipes';
 import { CardRecipe, Recipe } from './types';
 
 /** The choices above the grid, and which recipes each one shows. */
@@ -116,8 +116,8 @@ const ExploreScreen = () => {
   }, [tag?.at]);
 
   // CookMate's own cooks come first in a search too
-  const matches = mode === 'search' && searched && !countFilters(filters)
-    ? (shared ?? []).filter(({ title, uploaderUsername }) => `${title} ${uploaderUsername}`.toLowerCase().includes(searched.toLowerCase()))
+  const matches = mode === 'search'
+    ? (shared ?? []).filter((recipe) => `${recipe.title} ${recipe.uploaderUsername}`.toLowerCase().includes(searched.toLowerCase()) && matchesFilters(recipe, filters))
     : [];
 
   const browse = (

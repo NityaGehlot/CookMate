@@ -9,6 +9,7 @@ import { setFollowing } from './UserService';
 import { rememberPicture } from './pictures';
 import { ProfileTop } from './ProfileParts';
 import { Button, fullPage, Header, Loading, Notice, screen, Segments } from './ui';
+import { withoutRemoved } from './stored';
 import { Recipe } from './types';
 
 const UserProfileScreen = () => {
@@ -34,7 +35,7 @@ const UserProfileScreen = () => {
       const data = profile.data();
       setFollowsMe((data?.following ?? []).includes(myId));
       setUploads(shared.docs.map((r) => ({ ...(r.data() as Recipe), id: r.id, uploaderId: userId })));
-      setFavorites(saved.docs.map((r) => ({ ...(r.data() as Recipe), id: r.id })));
+      setFavorites(withoutRemoved(saved).map((r) => ({ ...(r.data() as Recipe), id: r.id })));
       rememberPicture(userId, data);
       setPerson(data ?? {});
     } catch (error) {

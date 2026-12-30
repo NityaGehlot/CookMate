@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { auth, firestore } from './firebase'; // Adjust this import if needed
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, setDoc, deleteDoc, getDocs } from 'firebase/firestore';
-import { trimStored } from './stored';
+import { deleteRemoved, withoutRemoved } from './stored';
 import { Recipe } from './types'; // Correct shared type
 
 type HistoryContextType = {
@@ -43,15 +43,14 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
   const loadHistory = async (uid: string) => {
     const historyRef = collection(firestore, 'users', uid, 'history');
     const snapshot = await getDocs(historyRef);
-    trimStored(snapshot);
-    const fetchedHistory = snapshot.docs.map(doc => {
+    deleteRemoved(snapshot);
+    const fetchedHistory = withoutRemoved(snapshot).map(doc => {
       const data = doc.data();
       return {
         id: doc.id,
         title: data.title,
         image: data.image,
         readyInMinutes: data.readyInMinutes,
-        spoonacularScore: data.spoonacularScore,
         mealType: data.mealType,
         diets: data.diets ?? [],
         timestamp: data.timestamp,

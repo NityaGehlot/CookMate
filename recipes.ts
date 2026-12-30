@@ -1,7 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
 import { firestore } from './firebase';
-import { fetchRecipeApi } from './recipeApi';
 import { useFavorites } from './FavoritesContext';
 import { showDialog } from './Dialog';
 import { getLibrary, getLibraryRecipe, searchLibrary } from './library';
@@ -9,20 +8,15 @@ import { isUploadedId } from './recipeIds';
 import { toStored } from './stored';
 import { Recipe } from './types';
 
-/** Turns a Spoonacular recipe into the shape the app uses. */
+/** Fills in what an uploaded recipe leaves out. */
 export const toRecipe = (r: any): Recipe => ({
   id: r.id,
   title: r.title || 'Untitled',
   image: r.image || '',
   servings: Number(r.servings) || 0,
   readyInMinutes: Number(r.readyInMinutes) || 0,
-  spoonacularScore: Math.round(Number(r.spoonacularScore) || 0),
-  mealType: r.dishTypes?.[0] || '',
+  mealType: r.mealType || '',
   diets: Array.isArray(r.diets) ? r.diets : [],
-  // Firestore refuses undefined, so these are left out when missing
-  ...(r.extendedIngredients ? { ingredients: toIngredients(r).join('\n'), instructions: toSteps(r).join('\n') } : {}),
-  ...(r.sourceName ? { credit: r.sourceName } : {}),
-  ...(r.sourceUrl ? { creditUrl: r.sourceUrl } : {}),
 });
 
 export const recipeKey = (recipe: Recipe) => `${recipe.uploaderId ?? ''}-${recipe.id}`;
@@ -47,32 +41,9 @@ export const getSuggestions = async (saved: Recipe[]): Promise<Recipe[]> => {
     .map((r) => ({ ...r, reason: 'MealType', favoriteTitle: liked.title }));
 };
 
-/** Enough of CookMate's own recipes that a search doesn't need Spoonacular's limited requests. */
-const plenty = 12;
-
-/** Searches CookMate's own recipes, then asks Spoonacular if there aren't many or the filters need it. */
-export const searchRecipes = async (query: string, filters: Filters): Promise<Recipe[]> => {
-  const own = (await searchLibrary(query)).filter((recipe) => matchesFilters(recipe, filters));
-  if (own.length >= plenty) return own;
-  const [minServings, maxServings] = servingRanges[filters.servings] ?? [];
-  try {
-    const data = await fetchRecipeApi('/recipes/complexSearch', {
-      query,
-      number: 24,
-      addRecipeInformation: true,
-      type: filters.mealType,
-      diet: filters.diet,
-      maxReadyInMinutes: filters.maxMinutes || undefined,
-      minServings,
-      maxServings,
-    });
-    return [...own, ...data.results.map(toRecipe)];
-  } catch (error) {
-    if (!own.length) throw error;
-    console.warn('Spoonacular is unavailable, so only our own recipes are shown:', error);
-    return own;
-  }
-};
+/** Searches CookMate's own recipes. */
+export const searchRecipes = async (query: string, filters: Filters): Promise<Recipe[]> =>
+  (await searchLibrary(query)).filter((recipe) => matchesFilters(recipe, filters));
 
 /** "35 min, serves 4" */
 export const recipeFacts = (r: { readyInMinutes?: any; servings?: any }) =>
@@ -80,24 +51,12 @@ export const recipeFacts = (r: { readyInMinutes?: any; servings?: any }) =>
     .filter(Boolean)
     .join(', ');
 
-/** Spoonacular sends instructions as steps, HTML or plain text, and uploads are plain text. */
-export const toSteps = (recipe: any): string[] => {
-  const analyzed = (recipe.analyzedInstructions || []).flatMap((part: any) => (part.steps || []).map((s: any) => s.step));
-  if (analyzed.length) return analyzed;
-  return String(recipe.instructions || '')
-    .replace(/<\/(li|p)>|<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .split('\n')
-    .map((step) => step.trim().replace(/^\d+[.)]\s+/, ''))
-    .filter(Boolean);
-};
+const toLines = (text: any): string[] => String(text || '').split('\n').map((line) => line.trim()).filter(Boolean);
 
-export const toIngredients = (recipe: any): string[] =>
-  recipe.extendedIngredients
-    ? recipe.extendedIngredients.map((i: any) => i.original)
-    : String(recipe.ingredients || '').split('\n').map((i) => i.trim()).filter(Boolean);
+/** One step per line, without any numbers people typed. */
+export const toSteps = (recipe: any): string[] => toLines(recipe.instructions).map((step) => step.replace(/^\d+[.)]\s+/, ''));
+
+export const toIngredients = (recipe: any): string[] => toLines(recipe.ingredients);
 
 export type Filters = { mealType: string; diet: string; maxMinutes: number; servings: string };
 export const noFilters: Filters = { mealType: '', diet: '', maxMinutes: 0, servings: '' };

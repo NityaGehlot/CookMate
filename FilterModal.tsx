@@ -4,16 +4,9 @@ import { Button, Chip, IconButton, T } from './ui';
 import { colors, useWide } from './theme';
 import { countFilters, Filters, noFilters, servingRanges } from './recipes';
 
-const mealTypes = [
-  'breakfast', 'main course', 'side dish', 'salad', 'soup', 'appetizer', 'fingerfood', 'snack',
-  'bread', 'dessert', 'drink', 'beverage', 'sauce', 'marinade',
-];
-const diets = [
-  'vegetarian', 'vegan', 'gluten free', 'pescetarian', 'ketogenic', 'paleo', 'whole30', 'low fodmap',
-  'lacto-vegetarian', 'ovo-vegetarian',
-];
-const names: Record<string, string> = { fingerfood: 'Finger food', 'low fodmap': 'Low FODMAP' };
-const nameOf = (value: string) => names[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
+const mealTypes = ['breakfast', 'main course', 'side dish', 'salad', 'soup', 'appetizer', 'dessert'];
+const diets = ['vegetarian', 'vegan'];
+const nameOf = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 type Props = { visible: boolean; onClose: () => void; filters: Filters; setFilters: (filters: Filters) => void };
 
@@ -48,6 +41,7 @@ const FilterModal = ({ visible, onClose, filters, setFilters }: Props) => {
             {group('Serves', 'servings', [
               { value: '', label: 'Any number' }, ...Object.keys(servingRanges).map((value) => ({ value, label: value })),
             ])}
+            <T v="meta" color={colors.mute} style={{ marginTop: 12 }}>Only recipes people upload say how long they take and how many they serve.</T>
             {group('Meal', 'mealType', [{ value: '', label: 'Any meal' }, ...mealTypes.map((value) => ({ value, label: nameOf(value) }))])}
             {group('Diet', 'diet', [{ value: '', label: 'Any diet' }, ...diets.map((value) => ({ value, label: nameOf(value) }))])}
           </ScrollView>

@@ -5,7 +5,6 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { collection, deleteDoc, doc, getDoc, getDocs } from 'firebase/firestore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth, firestore } from './firebase';
-import { fetchRecipeApi } from './recipeApi';
 import { useHistory } from './HistoryContext';
 import { showDialog, showToast } from './Dialog';
 import { Avatar, Button, fullPage, IconButton, Loading, Notice, page, Plate, screen, T } from './ui';
@@ -19,7 +18,7 @@ import Tablecloth from './Tablecloth';
 import { setFollowing } from './UserService';
 import { colors, useContentWidth, useWide } from './theme';
 import { getLibraryRecipe } from './library';
-import { isLibraryId } from './recipeIds';
+import { isLibraryId, isRemovedId } from './recipeIds';
 import { toStored } from './stored';
 import { toIngredients, toRecipe, toSteps } from './recipes';
 import { CardRecipe, RootStackParamList } from './types';
@@ -66,17 +65,12 @@ const RecipeDetailScreen = () => {
         getDocs(collection(firestore, 'users', recipeOwnerId, 'uploadedRecipes'))
           .then((shared) => setOthers(shared.docs.map((other) => ({ ...(other.data() as CardRecipe), id: other.id, uploaderId: recipeOwnerId, uploaderUsername: name }))))
           .catch((error) => console.error("Loading a cook's other recipes failed:", error));
-      } else if (isLibraryId(id)) {
+      } else {
         const found = await getLibraryRecipe(id);
         if (!found) throw new Error('Recipe not in our file');
         setRecipe(found);
         loadCount({ id });
         addToHistory(toStored(found));
-      } else {
-        const data = await fetchRecipeApi(`/recipes/${id}/information`);
-        setRecipe(data);
-        loadCount({ id });
-        addToHistory(toStored(toRecipe(data)));
       }
     } catch (error) {
       console.error('Loading a recipe failed:', error);
@@ -84,7 +78,8 @@ const RecipeDetailScreen = () => {
     }
   };
 
-  useEffect(() => { load(); }, [id]);
+  const removed = isRemovedId(id); // someone followed an old link
+  useEffect(() => { if (!removed) load(); }, [id]);
 
   const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'));
 
@@ -93,7 +88,9 @@ const RecipeDetailScreen = () => {
       <View style={[screen, { paddingTop: top + 22 }]}>
         <View style={page}>
           <View style={{ marginLeft: -10 }}><IconButton icon="chevron-back" label="Back" onPress={goBack} /></View>
-          {failed
+          {removed
+            ? <Notice title="This recipe isn't on CookMate anymore" message="There are plenty of others to cook." action="Find a recipe" onPress={() => navigation.navigate('Main', { screen: 'Explore' })} />
+            : failed
             ? <Notice title="Couldn't load this recipe" message="It may have been deleted, or recipes aren't available right now." action="Try again" onPress={load} />
             : <Loading />}
         </View>
@@ -141,13 +138,11 @@ const RecipeDetailScreen = () => {
 
   const minutes = Number(recipe.readyInMinutes) || 0;
   const servings = Number(recipe.servings) || 0;
-  const score = Math.round(Number(recipe.spoonacularScore) || 0);
   const facts = ([
     ['time-outline', minutes > 0 && `${minutes} min`],
     ['people-outline', servings > 0 && `Serves ${servings}`],
     ['restaurant-outline', recipe.category !== 'Miscellaneous' && recipe.category],
     ['earth-outline', recipe.area],
-    ['star-outline', score > 0 && `${score} out of 100`],
   ] as const).filter(([, text]) => text);
 
   const commentProps = { recipeId: id, isMine, comments, failed: commentsFailed, onClose: () => setCommentsOpen(false) };

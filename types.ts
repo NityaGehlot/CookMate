@@ -42,7 +42,6 @@ export type Recipe = {
     image: string;
     servings: number;
     readyInMinutes: number;
-    spoonacularScore: number;
     mealType: string;
     isUploaded?: boolean;
     uploaderId?: string;

@@ -13,7 +13,6 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { auth } from './firebase';
 import { signUpFinished } from './account';
-import { wakeRecipeApi } from './recipeApi';
 import { LikesProvider } from './LikesContext';
 import { takeLinkedRecipe } from './links';
 import { FavoritesProvider } from './FavoritesContext';
@@ -77,7 +76,6 @@ export default function App() {
   });
 
   useEffect(() => {
-    wakeRecipeApi();
     return onAuthStateChanged(auth, async (changed) => {
       await signUpFinished();
       if (auth.currentUser === changed) setUser(changed);

@@ -16,7 +16,6 @@ const toRecipe = ({ video, source, ...recipe }: Saved): Recipe => ({
   // TheMealDB doesn't say how long recipes take or how many they serve
   servings: 0,
   readyInMinutes: 0,
-  spoonacularScore: 0,
   credit: 'TheMealDB',
   creditUrl: `https://www.themealdb.com/meal/${recipe.id.slice(1)}`,
   ...(video ? { videoUrl: `https://www.youtube.com/watch?v=${video}` } : {}),
@@ -34,7 +33,7 @@ const shuffle = <V>(items: V[]) => {
 
 let library: Promise<Recipe[]> | undefined;
 
-/** CookMate's own recipes, from data/recipes.json, in a new order each visit. No quota and no server. */
+/** CookMate's own recipes, from data/recipes.json, in a new order each visit. */
 export const getLibrary = (): Promise<Recipe[]> => {
   // Loaded separately so it doesn't slow down opening the app
   library ??= import('./data/recipes.json').then((file) => shuffle((file.default as Saved[]).map(toRecipe)));

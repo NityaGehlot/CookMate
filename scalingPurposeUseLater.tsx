@@ -3,7 +3,8 @@ import {
 View, Text, Image, ActivityIndicator, StyleSheet,ScrollView, TouchableOpacity, Dimensions, Platform} from 'react-native';
 import { RouteProp, useRoute, useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from './types';
-import { fetchRecipeApi } from './recipeApi';
+import { getLibraryRecipe } from './library';
+import { toIngredients } from './recipes';
 
 type RecipeDetailRouteProp = RouteProp<RootStackParamList, 'RecipeDetail'>;
 
@@ -21,7 +22,7 @@ const RecipeDetailScreen: React.FC = () => {
     useEffect(() => {
         const fetchRecipeDetails = async () => {
             try {
-                const data = await fetchRecipeApi(`/recipes/${id}/information`);
+                const data = await getLibraryRecipe(id);
                 setRecipe(data);
             } catch {
                 setErrorMessage("Failed to fetch details. Please try again.");
@@ -49,14 +50,13 @@ const RecipeDetailScreen: React.FC = () => {
                     <View style={styles.infoContainerText}>
                         <Text style={styles.info}>🍽 Servings: {recipe.servings}</Text>
                         <Text style={styles.info}>⏳ Ready in: {recipe.readyInMinutes} mins</Text>
-                        <Text style={styles.info}>⭐ Score: {recipe.spoonacularScore.toFixed(1)}/100</Text>
                     </View>
                     <Image source={{ uri: recipe.image }} style={styles.recipeImage} />
                 </View>
 
                 <Text style={styles.sectionTitle}>Ingredients:</Text>
-                {recipe.extendedIngredients.map((ingredient: any) => (
-                    <Text key={ingredient.id} style={styles.ingredient}>- {ingredient.original}</Text>
+                {toIngredients(recipe).map((ingredient) => (
+                    <Text key={ingredient} style={styles.ingredient}>- {ingredient}</Text>
                 ))}
 
                 <Text style={styles.sectionTitle}>Instructions:</Text>

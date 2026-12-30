@@ -12,7 +12,7 @@ come back to it and started refining it: putting it on the web, fixing bugs, and
 
 ## What you can do
 
-- **Find recipes.** Search by name and filter by meal type, diet, prep time and servings, or start
+- **Find recipes.** Search by name and filter by meal type, diet, time and servings, or start
   from a fresh pick on the home screen.
 - **Get recommendations** based on the recipes you've favorited.
 - **Save recipes** to your favorites, and look back at the ones you've viewed.
@@ -29,7 +29,6 @@ come back to it and started refining it: putting it on the web, fixing bugs, and
   Android and the web
 - [Firebase](https://firebase.google.com) for accounts, data and photos
 - [TheMealDB](https://www.themealdb.com) for recipes and photos, saved in `data/recipes.json`
-- [Spoonacular](https://spoonacular.com/food-api) for extra search results
 
 ## Run it yourself
 
@@ -40,8 +39,8 @@ npm install
 npm run web
 ```
 
-Most recipes come from `data/recipes.json`. Extra search results come through a small server in `backend/` that keeps the Spoonacular key private. To run it or
-put it online, see [docs/hosting.md](docs/hosting.md).
+Recipes come from `data/recipes.json`, so the app needs no recipe server. For the Firebase setup, see
+[docs/hosting.md](docs/hosting.md).
 
 Every push to `main` publishes the web app through GitHub Actions
 (`.github/workflows/deploy-pages.yml`).
