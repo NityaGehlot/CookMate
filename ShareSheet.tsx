@@ -2,9 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { showDialog, showToast } from './Dialog';
-import { Pop } from './motion';
 import { Button, IconButton, Loading, T, UserRow } from './ui';
-import { colors, radius } from './theme';
+import { colors } from './theme';
 import { recipeLink } from './links';
 import { getFriends, Person, sendMessage } from './UserService';
 import { Recipe } from './types';
@@ -58,7 +57,7 @@ const ShareSheet = ({ recipe, visible, onClose }: Props) => {
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close" tabIndex={-1} onPress={onClose} />
-        <Pop style={styles.pop}><View style={styles.sheet} role="dialog" aria-label="Share">
+        <View style={styles.sheet} role="dialog" aria-label="Share">
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
             <T v="h2" style={{ flex: 1 }}>Share</T>
             <IconButton icon="close" label="Close" onPress={onClose} />
@@ -76,16 +75,15 @@ const ShareSheet = ({ recipe, visible, onClose }: Props) => {
                 </>
               )}
           </ScrollView>
-        </View></Pop>
+        </View>
       </View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, padding: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(24, 28, 28, 0.6)' },
-  pop: { width: '100%', maxWidth: 420, maxHeight: '80%' },
-  sheet: { maxHeight: '100%', padding: 22, borderRadius: radius, backgroundColor: colors.white },
+  backdrop: { flex: 1, padding: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(52, 20, 58, 0.6)' },
+  sheet: { width: '100%', maxWidth: 420, maxHeight: '80%', padding: 22, borderRadius: 22, backgroundColor: colors.white },
 });
 
 export default ShareSheet;

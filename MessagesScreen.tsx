@@ -61,8 +61,8 @@ const MessagesScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  list: { width: 340, borderRightWidth: 2, borderRightColor: colors.ivory },
-  none: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 40, backgroundColor: colors.ivory },
+  list: { width: 340, borderRightWidth: 2, borderRightColor: colors.petal },
+  none: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 40, backgroundColor: colors.petal },
 });
 
 export default MessagesScreen;

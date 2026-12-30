@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Pop } from './motion';
 import { Button, T } from './ui';
-import { colors, radius } from './theme';
+import { colors } from './theme';
 
 type Action = { label: string; kind?: 'primary' | 'quiet' | 'danger'; onPress?: () => void };
 type DialogContent = { title: string; message: string; actions?: Action[] };
@@ -42,7 +41,7 @@ export const DialogHost = () => {
         <Modal visible transparent animationType="fade" onRequestClose={close}>
           <View style={styles.backdrop}>
             <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" tabIndex={-1} />
-            <Pop style={styles.pop}><View style={styles.dialog} role="alertdialog" aria-label={dialog.title}>
+            <View style={styles.dialog} role="alertdialog" aria-label={dialog.title}>
               <T v="h2">{dialog.title}</T>
               <T color={colors.mute} style={styles.message}>{dialog.message}</T>
               <View style={styles.actions}>
@@ -59,7 +58,7 @@ export const DialogHost = () => {
                   />
                 ))}
               </View>
-            </View></Pop>
+            </View>
           </View>
         </Modal>
       )}
@@ -92,10 +91,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 22,
-    backgroundColor: 'rgba(24, 28, 28, 0.6)',
+    backgroundColor: 'rgba(52, 20, 58, 0.6)',
   },
-  pop: { width: '100%', maxWidth: 400 },
-  dialog: { padding: 24, borderRadius: radius, backgroundColor: colors.white },
+  dialog: { width: '100%', maxWidth: 400, padding: 24, borderRadius: 22, backgroundColor: colors.white },
   message: { marginTop: 6, marginBottom: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   action: { flexGrow: 1, flexBasis: 130, paddingHorizontal: 10 },
@@ -108,7 +106,7 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     paddingVertical: 14,
     paddingHorizontal: 18,
-    borderRadius: radius,
+    borderRadius: 14,
     backgroundColor: colors.leaf,
   },
 });

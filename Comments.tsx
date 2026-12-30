@@ -184,7 +184,7 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded, write
           submitBehavior="submit"
           returnKeyType="send"
           maxLength={500}
-          right={<IconButton icon="send" label="Post comment" color={colors.wine} onPress={post} />}
+          right={<IconButton icon="send" label="Post comment" color={colors.beet} onPress={post} />}
         />
       </View>
     </View>
@@ -210,10 +210,10 @@ export const CommentSheet = ({ visible, ...props }: Props & { visible: boolean }
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 10, paddingVertical: 14 },
   comment: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
-  write: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderTopColor: colors.ivory },
+  write: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderTopColor: colors.petal },
   sheet: {
     height: '75%', width: '100%', maxWidth: 620, alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', backgroundColor: colors.white,
-    boxShadow: '0 -6px 30px rgba(24, 28, 28, 0.3)',
+    boxShadow: '0 -6px 30px rgba(52, 20, 58, 0.3)',
   },
 });
 

@@ -1,22 +1,21 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator, Animated, Image, Pressable, StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextProps, View, ViewStyle,
+  ActivityIndicator, Image, Pressable, StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextProps, View, ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dishPicture } from './dish';
 import Tablecloth from './Tablecloth';
-import { ease, native, smooth, useCalm, useSlide } from './motion';
 import { usePicture } from './pictures';
-import { colors, fonts, radius } from './theme';
+import { colors, fonts } from './theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 type TProps = TextProps & { v?: 'h1' | 'h2' | 'h3' | 'body' | 'strong' | 'meta'; color?: string };
 
 /** All text in the app. */
-export const T = ({ v = 'body', color = colors.ink, style, ...props }: TProps) => (
+export const T = ({ v = 'body', color = colors.aubergine, style, ...props }: TProps) => (
   <Text role={v === 'h1' || v === 'h2' ? 'heading' : undefined} {...props} style={[type[v], { color }, style]} />
 );
 
@@ -25,7 +24,7 @@ type ButtonProps = {
   /** What screen readers say, for buttons with only an icon. */
   name?: string;
   onPress?: () => void;
-  kind?: 'primary' | 'quiet' | 'danger' | 'flame' | 'onColor';
+  kind?: 'primary' | 'quiet' | 'danger' | 'coral' | 'onColor';
   icon?: IconName;
   busy?: boolean;
   disabled?: boolean;
@@ -33,11 +32,11 @@ type ButtonProps = {
 };
 
 const buttonColors = {
-  primary: [colors.wine, colors.white],
-  quiet: [colors.ivory, colors.wine],
+  primary: [colors.beet, colors.white],
+  quiet: [colors.petal, colors.beet],
   danger: [colors.danger, colors.white],
-  flame: [colors.flame, colors.ink],
-  onColor: [colors.white, colors.wine],
+  coral: [colors.coral, colors.aubergine],
+  onColor: [colors.white, colors.beet],
 };
 
 export const Button = ({ label, name, onPress, kind = 'primary', icon, busy, disabled, style }: ButtonProps) => {
@@ -49,7 +48,7 @@ export const Button = ({ label, name, onPress, kind = 'primary', icon, busy, dis
       disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.button, { backgroundColor: background, opacity: disabled ? 0.45 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, smooth('transform, opacity', 180), style,
+        styles.button, { backgroundColor: background, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style,
       ]}
     >
       {busy ? <ActivityIndicator color={text} /> : (
@@ -71,7 +70,7 @@ type IconButtonProps = {
   selected?: boolean;
 };
 
-export const IconButton = ({ icon, label, onPress, color = colors.ink, background, selected }: IconButtonProps) => (
+export const IconButton = ({ icon, label, onPress, color = colors.aubergine, background, selected }: IconButtonProps) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={label}
@@ -95,20 +94,20 @@ export const Field = ({ label, dark, right, left, fieldColor, style, multiline, 
       <View
         style={[
           styles.field,
-          { backgroundColor: fieldColor ?? (dark ? colors.wineSoft : colors.ivory) },
+          { backgroundColor: fieldColor ?? (dark ? colors.aubergineSoft : colors.petal) },
           multiline && { alignItems: 'flex-start' },
-          focused && { borderColor: dark || fieldColor ? colors.flame : colors.wine },
+          focused && { borderColor: dark || fieldColor ? colors.coral : colors.beet },
         ]}
       >
         {left && <Ionicons name={left} size={22} color={colors.mute} style={{ marginRight: 10 }} />}
         <TextInput
           accessibilityLabel={label ?? props.placeholder}
-          placeholderTextColor={dark ? colors.sand : colors.mute}
+          placeholderTextColor={dark ? '#DCC3DF' : colors.mute}
           multiline={multiline}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           {...props}
-          style={[styles.input, { color: dark ? colors.white : colors.ink }, multiline && styles.multiline, style]}
+          style={[styles.input, { color: dark ? colors.white : colors.aubergine }, multiline && styles.multiline, style]}
         />
         {right}
       </View>
@@ -122,17 +121,13 @@ const sized = (uri: string, size: number) => {
   return size > 200 ? uri.replace(/-\d+x\d+(\.\w+)$/, '-636x393$1') : uri;
 };
 
-const seen = new Set<string>(); // photos that have loaded before show right away
-
-/** A dish photo that fills whatever shape it's given. It fades in once it has loaded. */
+/** A dish photo that fills whatever shape it's given. */
 export const Photo = ({ uri, title, size = 400, style }: { uri?: string; title?: string; /** About how wide it shows. */ size?: number; style?: any }) => {
   const [failed, setFailed] = useState<string>();
-  const calm = useCalm();
-  const [shown] = useState(() => new Animated.Value(!uri || seen.has(uri) ? 1 : 0));
   if (!uri || failed === uri) {
     if (title) {
       return (
-        <Tablecloth title={title} check={size > 450 ? 36 : 22} style={style}>
+        <Tablecloth title={title} check={22} style={style}>
           {(width, height) => <Plate title={title} size={Math.min(width, height) * 0.68} />}
         </Tablecloth>
       );
@@ -144,19 +139,13 @@ export const Photo = ({ uri, title, size = 400, style }: { uri?: string; title?:
     );
   }
   return (
-    <View style={[{ backgroundColor: colors.ivory, overflow: 'hidden' }, style]}>
-      <Animated.Image
-        source={{ uri: sized(uri, size) }}
-        onLoad={() => {
-          Animated.timing(shown, { toValue: 1, duration: calm || seen.has(uri) ? 0 : 500, easing: ease, useNativeDriver: native }).start();
-          seen.add(uri);
-        }}
-        onError={() => setFailed(uri)}
-        resizeMode="cover"
-        style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: shown }]}
-        accessibilityIgnoresInvertColors
-      />
-    </View>
+    <Image
+      source={{ uri: sized(uri, size) }}
+      onError={() => setFailed(uri)}
+      resizeMode="cover"
+      style={[{ backgroundColor: colors.petal }, style]}
+      accessibilityIgnoresInvertColors
+    />
   );
 };
 
@@ -194,7 +183,7 @@ export const Avatar = ({ uid, name, size = 52 }: { uid?: string; name?: string; 
   const picture = usePicture(uid);
   return picture ? <Plate uri={picture} size={size} /> : (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Text style={{ fontFamily: fonts.heading, fontSize: size * 0.42, color: colors.wine }}>
+      <Text style={{ fontFamily: fonts.heading, fontSize: size * 0.42, color: colors.beet }}>
         {name?.charAt(0).toUpperCase() || '?'}
       </Text>
     </View>
@@ -219,36 +208,30 @@ export const UserRow = ({ uid, name, detail, chosen, onPress }: { uid: string; n
 /** Two to four choices, one selected. */
 export const Segments = <K extends string>({ options, value, onChange }: {
   options: { key: K; label: string }[]; value: K; onChange: (key: K) => void;
-}) => {
-  const [width, setWidth] = useState(0);
-  const at = useSlide(options.findIndex(({ key }) => key === value));
-  const each = (width - 8) / options.length;
-  return (
-  <View style={styles.segments} role="tablist" onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-    {width > 0 && <Animated.View style={[styles.chosenSegment, { width: each, transform: [{ translateX: Animated.multiply(at, each) }] }]} />}
+}) => (
+  <View style={styles.segments} role="tablist">
     {options.map(({ key, label }) => (
       <Pressable
         key={key}
         role="tab"
         aria-selected={key === value}
         onPress={() => onChange(key)}
-        style={styles.segment}
+        style={[styles.segment, key === value && { backgroundColor: colors.white }]}
       >
-        <T v="strong" color={key === value ? colors.wine : colors.mute}>{label}</T>
+        <T v="strong" color={key === value ? colors.beet : colors.mute}>{label}</T>
       </Pressable>
     ))}
   </View>
-  );
-};
+);
 
 export const Chip = ({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) => (
   <Pressable
     role="radio"
     aria-checked={on}
     onPress={onPress}
-    style={({ hovered }: any) => [styles.chip, smooth('background-color', 200), hovered && { backgroundColor: colors.line }, on && { backgroundColor: colors.wine }]}
+    style={[styles.chip, on && { backgroundColor: colors.beet }]}
   >
-    <T v="strong" color={on ? colors.white : colors.ink}>{label}</T>
+    <T v="strong" color={on ? colors.white : colors.aubergine}>{label}</T>
   </Pressable>
 );
 
@@ -259,7 +242,7 @@ export const CheckRow = ({ label, on, onPress, strike }: { label: string; on: bo
     </View>
     <T
       style={[{ flex: 1 }, strike && on && { textDecorationLine: 'line-through' }]}
-      color={strike && on ? colors.mute : colors.ink}
+      color={strike && on ? colors.mute : colors.aubergine}
     >
       {label}
     </T>
@@ -277,7 +260,7 @@ export const Notice = ({ title, message, action, onPress }: {
   </View>
 );
 
-export const Loading = ({ color = colors.wine }: { color?: string }) => (
+export const Loading = ({ color = colors.beet }: { color?: string }) => (
   <ActivityIndicator accessibilityLabel="Loading" size="large" color={color} style={{ margin: 40 }} />
 );
 
@@ -309,9 +292,9 @@ export const fullPage: ViewStyle = { width: '100%', maxWidth: 1560, alignSelf: '
 export const screen: ViewStyle = { flex: 1, backgroundColor: colors.white };
 
 const type = StyleSheet.create({
-  h1: { fontFamily: fonts.heading, fontSize: 42, lineHeight: 46, letterSpacing: -0.4 },
-  h2: { fontFamily: fonts.heading, fontSize: 29, lineHeight: 34 },
-  h3: { fontFamily: fonts.title, fontSize: 17, lineHeight: 23 },
+  h1: { fontFamily: fonts.heading, fontSize: 32, lineHeight: 36, letterSpacing: -0.4 },
+  h2: { fontFamily: fonts.heading, fontSize: 23, lineHeight: 28 },
+  h3: { fontFamily: fonts.title, fontSize: 18, lineHeight: 22 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
   strong: { fontFamily: fonts.strong, fontSize: 15, lineHeight: 21 },
   meta: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
@@ -319,26 +302,25 @@ const type = StyleSheet.create({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 50, borderRadius: radius, paddingHorizontal: 22, flexDirection: 'row', gap: 8,
+    minHeight: 50, borderRadius: 14, paddingHorizontal: 22, flexDirection: 'row', gap: 8,
     alignItems: 'center', justifyContent: 'center',
   },
-  buttonText: { fontFamily: fonts.title, fontSize: 16 },
+  buttonText: { fontFamily: fonts.title, fontSize: 17 },
   iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  field: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: radius, paddingLeft: 14, paddingRight: 4, borderWidth: 2, borderColor: 'transparent' },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 14, paddingLeft: 14, paddingRight: 4, borderWidth: 2, borderColor: 'transparent' },
   input: { flex: 1, minWidth: 0, minHeight: 44, fontFamily: fonts.body, fontSize: 16, paddingHorizontal: 4, outlineStyle: 'none' as any },
   multiline: { minHeight: 130, paddingVertical: 14, textAlignVertical: 'top' },
-  dish: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, boxShadow: '0 6px 18px rgba(24, 28, 28, 0.22)' },
-  emptyPlate: { backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center' },
-  avatar: { backgroundColor: colors.ivory, alignItems: 'center', justifyContent: 'center' },
+  dish: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, boxShadow: '0 6px 18px rgba(52, 20, 58, 0.22)' },
+  emptyPlate: { backgroundColor: colors.petal, alignItems: 'center', justifyContent: 'center' },
+  avatar: { backgroundColor: colors.petal, alignItems: 'center', justifyContent: 'center' },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
-  chosenRow: { backgroundColor: colors.ivory, borderRadius: radius, marginHorizontal: -10, paddingHorizontal: 10 },
-  segments: { flexDirection: 'row', width: '100%', maxWidth: 560, padding: 4, borderRadius: radius, backgroundColor: colors.ivory },
-  chosenSegment: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: radius - 2, backgroundColor: colors.white },
-  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 16, borderRadius: radius, backgroundColor: colors.ivory },
+  chosenRow: { backgroundColor: colors.petal, borderRadius: 16, marginHorizontal: -10, paddingHorizontal: 10 },
+  segments: { flexDirection: 'row', width: '100%', maxWidth: 560, padding: 4, borderRadius: 14, backgroundColor: colors.petal },
+  segment: { flex: 1, minHeight: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 21, backgroundColor: colors.petal },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingVertical: 6 },
   checkBox: {
-    width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: '#A39A8B', backgroundColor: colors.white,
+    width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: '#A98CAD', backgroundColor: colors.white,
     alignItems: 'center', justifyContent: 'center',
   },
   notice: { paddingVertical: 24 },

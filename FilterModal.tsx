@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Chip, IconButton, T } from './ui';
-import { colors, useWide, radius } from './theme';
+import { colors, useWide } from './theme';
 import { countFilters, Filters, noFilters, servingRanges } from './recipes';
 
 const mealTypes = ['breakfast', 'main course', 'side dish', 'salad', 'soup', 'appetizer', 'dessert'];
@@ -28,7 +28,7 @@ const FilterModal = ({ visible, onClose, filters, setFilters }: Props) => {
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.backdrop, wide && { justifyContent: 'center' }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close filters" tabIndex={-1} />
-        <View style={[styles.sheet, wide && { borderRadius: radius }]} role="dialog" aria-label="Filters">
+        <View style={[styles.sheet, wide && { borderRadius: 22 }]} role="dialog" aria-label="Filters">
           <View style={styles.top}>
             <T v="h2" style={{ flex: 1 }}>Filters</T>
             <IconButton icon="close" label="Close filters" onPress={onClose} />
@@ -56,7 +56,7 @@ const FilterModal = ({ visible, onClose, filters, setFilters }: Props) => {
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(24, 28, 28, 0.6)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(52, 20, 58, 0.6)' },
   sheet: {
     width: '100%', maxWidth: 560, maxHeight: '88%', padding: 22, backgroundColor: colors.white,
     borderTopLeftRadius: 22, borderTopRightRadius: 22,
