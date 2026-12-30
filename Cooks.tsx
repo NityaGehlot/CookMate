@@ -1,21 +1,39 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Avatar, Button, T } from './ui';
 import { useBlocked } from './blocks';
 import { showDialog } from './Dialog';
 import { colors } from './theme';
-import { followerText, Person, setFollowing } from './UserService';
+import { followerText, haveAskedToFollow, Person, setFollowing, stopAskingToFollow } from './UserService';
 
 /** People to follow: a column beside the page on computers, a row to swipe on phones. */
 const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean; onChange?: (uid: string, on: boolean) => void }) => {
   const navigation = useNavigation<any>();
   const [followed, setFollowed] = useState<string[]>([]);
+  const [asked, setAsked] = useState<string[]>([]); // to follow private accounts
+
+  const privateIds = cooks.filter(({ isPrivate }) => isPrivate).map(({ uid }) => uid).join();
+  useEffect(() => {
+    if (!privateIds) return;
+    const ids = privateIds.split(',');
+    Promise.all(ids.map(haveAskedToFollow))
+      .then((answers) => setAsked(ids.filter((_, index) => answers[index])))
+      .catch((error) => console.error('Loading follow requests failed:', error));
+  }, [privateIds]);
 
   const toggle = async ({ uid, username }: Person) => {
     const follow = !followed.includes(uid);
     try {
-      await setFollowing(uid, follow);
+      if (asked.includes(uid)) {
+        await stopAskingToFollow(uid);
+        setAsked((prev) => prev.filter((id) => id !== uid));
+        return;
+      }
+      if (await setFollowing(uid, follow) === 'asked') {
+        setAsked((prev) => [...prev, uid]);
+        return;
+      }
       setFollowed((prev) => (follow ? [...prev, uid] : prev.filter((id) => id !== uid)));
       onChange?.(uid, follow);
     } catch (error) {
@@ -27,7 +45,8 @@ const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean;
   const blocked = useBlocked();
   const shown = cooks.filter(({ uid }) => !blocked.has(uid));
   const list = shown.map((cook) => {
-    const on = followed.includes(cook.uid);
+    const waiting = asked.includes(cook.uid);
+    const on = waiting || followed.includes(cook.uid);
     return (
       <View
         key={cook.uid}
@@ -41,7 +60,7 @@ const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean;
           onPress={() => navigation.navigate('UserProfile', { userId: cook.uid })}
           style={column ? { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 } : { alignItems: 'center', gap: 6 }}
         >
-          <View style={!column && { borderRadius: 40, backgroundColor: colors.white }}>
+          <View style={!column && { borderRadius: 40, backgroundColor: colors.page }}>
             <Avatar uid={cook.uid} name={cook.username} size={column ? 44 : 60} />
           </View>
           <View style={column ? { flex: 1 } : { alignItems: 'center' }}>
@@ -50,7 +69,7 @@ const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean;
           </View>
         </Pressable>
         <Button
-          label={on ? 'Following' : 'Follow'}
+          label={waiting ? 'Requested' : on ? 'Following' : 'Follow'}
           kind={on ? (column ? 'quiet' : 'onColor') : 'primary'}
           onPress={() => toggle(cook)}
           style={{ minHeight: 40, paddingHorizontal: 14, alignSelf: column ? 'center' : 'stretch' }}

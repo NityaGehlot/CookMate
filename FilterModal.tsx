@@ -58,7 +58,7 @@ const FilterModal = ({ visible, onClose, filters, setFilters }: Props) => {
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(52, 20, 58, 0.6)' },
   sheet: {
-    width: '100%', maxWidth: 560, maxHeight: '88%', padding: 22, backgroundColor: colors.white,
+    width: '100%', maxWidth: 560, maxHeight: '88%', padding: 22, backgroundColor: colors.page,
     borderTopLeftRadius: 22, borderTopRightRadius: 22,
   },
   top: { flexDirection: 'row', alignItems: 'center' },

@@ -19,7 +19,7 @@ const ShareSheet = ({ recipe, visible, onClose }: Props) => {
   useEffect(() => {
     if (!visible) return;
     setFailed(false);
-    getFriends().then(setFriends).catch((error) => {
+    getFriends().then((found) => setFriends(found.filter(({ takesMessages }) => takesMessages))).catch((error) => {
       console.error('Loading friends failed:', error);
       setFailed(true);
     });
@@ -83,7 +83,7 @@ const ShareSheet = ({ recipe, visible, onClose }: Props) => {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, padding: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(52, 20, 58, 0.6)' },
-  sheet: { width: '100%', maxWidth: 420, maxHeight: '80%', padding: 22, borderRadius: 22, backgroundColor: colors.white },
+  sheet: { width: '100%', maxWidth: 420, maxHeight: '80%', padding: 22, borderRadius: 22, backgroundColor: colors.page },
 });
 
 export default ShareSheet;

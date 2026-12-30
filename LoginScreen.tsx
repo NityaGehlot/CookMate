@@ -2,32 +2,10 @@ import React, { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from './firebase';
-import { signUp } from './account';
+import { accountProblem, signUp } from './account';
 import { showDialog } from './Dialog';
 import { Button, Field, IconButton, T } from './ui';
 import { colors, fonts, useWide } from './theme';
-
-/** Says what went wrong and what to do about it. */
-const errorMessage = (code?: string): string => {
-  switch (code) {
-    case 'auth/invalid-email':
-      return "That email address doesn't look right. Check it for typos.";
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return "That email and password don't match a CookMate account.";
-    case 'auth/email-already-in-use':
-      return 'That email already has a CookMate account. Log in instead, or reset your password.';
-    case 'auth/weak-password':
-      return 'Use a password with at least 6 characters.';
-    case 'auth/too-many-requests':
-      return 'Too many attempts. Wait a few minutes, or reset your password.';
-    case 'auth/network-request-failed':
-      return "Can't reach CookMate. Check your internet connection and try again.";
-    default:
-      return 'Something went wrong on our side. Try again in a moment.';
-  }
-};
 
 const LoginScreen = () => {
   const [email, setEmail] = useState('');
@@ -53,7 +31,7 @@ const LoginScreen = () => {
         message: `If ${address} has a CookMate account, a link to set a new password is on its way. Check your spam folder too.`,
       });
     } catch (error: any) {
-      showDialog({ title: "Couldn't send the reset link", message: errorMessage(error.code) });
+      showDialog({ title: "Couldn't send the reset link", message: accountProblem(error.code) });
     }
   };
 
@@ -81,7 +59,7 @@ const LoginScreen = () => {
       const wrongPassword = /invalid-credential|wrong-password|user-not-found|already-in-use|too-many/.test(error.code);
       showDialog({
         title: isSignUp ? "Couldn't create your account" : "Couldn't log in",
-        message: errorMessage(error.code),
+        message: accountProblem(error.code),
         actions: [
           ...(wrongPassword ? [{ label: 'Reset password', kind: 'quiet' as const, onPress: resetPassword }] : []),
           { label: 'Try again' },

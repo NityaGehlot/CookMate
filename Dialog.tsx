@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     padding: 22,
     backgroundColor: 'rgba(52, 20, 58, 0.6)',
   },
-  dialog: { width: '100%', maxWidth: 400, padding: 24, borderRadius: 22, backgroundColor: colors.white },
+  dialog: { width: '100%', maxWidth: 400, padding: 24, borderRadius: 22, backgroundColor: colors.page },
   message: { marginTop: 6, marginBottom: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   action: { flexGrow: 1, flexBasis: 130, paddingHorizontal: 10 },

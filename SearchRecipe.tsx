@@ -40,7 +40,7 @@ const SearchRecipe = ({ placeholder, text, setText, filters, setFilters, onSearc
             <IconButton
               icon={active ? 'options' : 'options-outline'}
               label={active ? `Filters, ${active} on` : 'Filters'}
-              color={active ? colors.white : colors.beet}
+              color={active ? colors.white : colors.accent}
               background={active ? colors.beet : undefined}
               onPress={() => setFiltersOpen(true)}
             />

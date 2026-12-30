@@ -121,7 +121,7 @@ export const SafetyHost = () => {
                 {reasons[kind].map((name) => <Chip key={name} label={name} on={reason === name} onPress={() => setReason(name)} />)}
               </View>
               <Field label="Anything to add? (optional)" value={details} onChangeText={setDetails} maxLength={500} multiline />
-              {problem !== '' && <T v="meta" color={colors.danger} accessibilityLiveRegion="polite" style={{ marginTop: 10 }}>{problem}</T>}
+              {problem !== '' && <T v="meta" color={colors.alert} accessibilityLiveRegion="polite" style={{ marginTop: 10 }}>{problem}</T>}
               <Button label="Send report" busy={busy} disabled={!reason} onPress={send} style={{ marginTop: 18 }} />
             </ScrollView>
           )}
@@ -133,14 +133,14 @@ export const SafetyHost = () => {
 
 const Choice = ({ icon, label, onPress }: { icon: 'flag-outline' | 'ban-outline'; label: string; onPress: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.choice, pressed && { opacity: 0.6 }]}>
-    <Ionicons name={icon} size={24} color={colors.danger} />
-    <T v="h3" color={colors.danger}>{label}</T>
+    <Ionicons name={icon} size={24} color={colors.alert} />
+    <T v="h3" color={colors.alert}>{label}</T>
   </Pressable>
 );
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, padding: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(52, 20, 58, 0.6)' },
-  sheet: { width: '100%', maxWidth: 420, maxHeight: '88%', padding: 22, borderRadius: 22, backgroundColor: colors.white },
+  sheet: { width: '100%', maxWidth: 420, maxHeight: '88%', padding: 22, borderRadius: 22, backgroundColor: colors.page },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 20 },
 });

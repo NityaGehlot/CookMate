@@ -1,16 +1,13 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { useFavorites } from './FavoritesContext';
 import { useHistory } from './HistoryContext';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
-import { useBlocked } from './blocks';
-import { showDialog, showToast } from './Dialog';
-import { choosePhoto, toProfilePicture } from './photo';
-import { rememberPicture, usePicture } from './pictures';
-import { ProfileTop } from './ProfileParts';
+import { useFollowRequests, useMe } from './me';
+import { ProfileTop, useMyPicture } from './ProfileParts';
 import { Button, fullPage, Header, IconButton, Loading, Notice, screen, Segments } from './ui';
 import { useWide } from './theme';
 import { Recipe } from './types';
@@ -22,64 +19,32 @@ const ProfileScreen = () => {
   const { favorites } = useFavorites();
   const { history, removeHistory } = useHistory();
   const [section, setSection] = useState<Section>('uploads');
-  const [me, setMe] = useState<any>(null);
+  const me = useMe();
+  const waiting = useFollowRequests().length;
   const [uploads, setUploads] = useState<Recipe[] | null>(null);
   const [failed, setFailed] = useState(false);
   const wide = useWide();
-  const [savingPicture, setSavingPicture] = useState(false);
-  const blocked = useBlocked();
+  const picture = useMyPicture();
   const user = auth.currentUser;
-  const picture = usePicture(user?.uid);
 
   const load = useCallback(async () => {
     if (!user) return;
     setFailed(false);
     try {
-      const [profile, recipes] = await Promise.all([
-        getDoc(doc(firestore, 'users', user.uid)),
-        getDocs(collection(firestore, 'users', user.uid, 'uploadedRecipes')),
-      ]);
-      rememberPicture(user.uid, profile.data());
-      setMe(profile.data() ?? {});
+      const recipes = await getDocs(collection(firestore, 'users', user.uid, 'uploadedRecipes'));
       setUploads(recipes.docs.map((recipe) => ({ ...(recipe.data() as Recipe), id: recipe.id, uploaderId: user.uid })));
     } catch (error) {
-      console.error('Loading your profile failed:', error);
+      console.error('Loading your recipes failed:', error);
       setFailed(true);
     }
   }, [user]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const savePicture = async (profilePicture: string) => {
-    setSavingPicture(true);
-    try {
-      await setDoc(doc(firestore, 'users', user!.uid), { profilePicture }, { merge: true });
-      rememberPicture(user!.uid, { profilePicture });
-      showToast(profilePicture ? 'Profile photo saved' : 'Profile photo removed');
-    } catch (error) {
-      console.error('Saving a profile photo failed:', error);
-      showDialog({ title: profilePicture ? "Couldn't save your photo" : "Couldn't remove your photo", message: 'Check your connection and try again.' });
-    } finally {
-      setSavingPicture(false);
-    }
-  };
-
-  const changePicture = async () => {
-    const chosen = await choosePhoto(toProfilePicture, { aspect: [1, 1] });
-    if (chosen) savePicture(chosen);
-  };
-
   const followers: string[] = me?.followers ?? [];
   const following: string[] = me?.following ?? [];
   const showPeople = (show: 'followers' | 'following') =>
     navigation.navigate('FollowersFollowingScreen', { followers, following, show });
-
-  const confirmLogOut = () =>
-    showDialog({
-      title: 'Log out of CookMate?',
-      message: 'Your recipes and groceries stay saved to your account.',
-      actions: [{ label: 'Stay', kind: 'quiet' }, { label: 'Log out', onPress: () => auth.signOut() }],
-    });
 
   const list = section === 'uploads' ? uploads ?? [] : section === 'favorites' ? favorites : history;
   const upload = () => navigation.navigate('UploadRecipeScreen');
@@ -94,7 +59,7 @@ const ProfileScreen = () => {
           <>
             <IconButton icon="search" label="Find people" onPress={() => navigation.navigate('SearchUserScreen')} />
             {!wide && <IconButton icon="chatbubble-outline" label="Messages" onPress={() => navigation.navigate('MessagesScreen')} />}
-            <IconButton icon="log-out-outline" label="Log out" onPress={confirmLogOut} />
+            <IconButton icon="settings-outline" label="Settings" onPress={() => navigation.navigate('Settings')} />
           </>
         }
       />
@@ -102,17 +67,23 @@ const ProfileScreen = () => {
         <ProfileTop
           name={me?.username || user?.email?.split('@')[0] || 'You'}
           uid={user?.uid ?? ''}
-          onChangePicture={changePicture}
+          bio={me?.bio}
+          isPrivate={me?.private}
+          onChangePicture={picture.change}
           counts={[
             { label: 'following', value: following.length, onPress: () => showPeople('following') },
             { label: followers.length === 1 ? 'follower' : 'followers', value: followers.length, onPress: () => showPeople('followers') },
-            { label: 'uploads', value: uploads?.length ?? 0 },
+            { label: uploads?.length === 1 ? 'upload' : 'uploads', value: uploads?.length ?? 0 },
           ]}
         >
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
-            <Button label={picture ? 'Change photo' : 'Add a profile photo'} kind="quiet" busy={savingPicture} onPress={changePicture} style={{ minHeight: 44 }} />
-            {picture && !savingPicture && <Button label="Remove photo" kind="quiet" onPress={() => savePicture('')} style={{ minHeight: 44 }} />}
-            {blocked.size > 0 && <Button label="Blocked people" kind="quiet" onPress={() => navigation.navigate('BlockedScreen')} style={{ minHeight: 44 }} />}
+            <Button label="Edit profile" kind="quiet" onPress={() => navigation.navigate('Settings', { page: 'profile' })} style={{ minHeight: 44 }} />
+            {waiting > 0 && (
+              <Button
+                label={`${waiting} follow ${waiting === 1 ? 'request' : 'requests'}`}
+                onPress={() => navigation.navigate('Settings', { page: 'requests' })} style={{ minHeight: 44 }}
+              />
+            )}
           </View>
         </ProfileTop>
         <Segments

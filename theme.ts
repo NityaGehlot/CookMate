@@ -1,16 +1,16 @@
 import { useWindowDimensions } from 'react-native';
+import { lookColors } from './look';
 
 export const colors = {
-  aubergine: '#34143A', // text, login background
+  /** page, ink, accent, petal, line, mute and alert, which the dark look changes. */
+  ...lookColors,
+  aubergine: '#34143A', // behind photos and the login page
   aubergineSoft: '#4B2652', // fields on aubergine
-  beet: '#A61E68', // main actions
+  beet: '#A61E68', // main buttons, always with white on them
   coral: '#FF6F5B', // the login button only
-  petal: '#F8EDF5', // quiet surfaces and fields
-  line: '#E6D3E3',
   leaf: '#2F7A52', // done and success
-  mute: '#775F7C', // secondary text
-  danger: '#C22B35',
-  white: '#FFFFFF',
+  danger: '#C22B35', // buttons that delete
+  white: '#FFFFFF', // on photos and colored buttons
 };
 
 export const fonts = {

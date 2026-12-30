@@ -18,8 +18,17 @@ service cloud.firestore {
     function blocked(byUser, otherId) {
       return exists(/databases/$(database)/documents/users/$(byUser)/blocked/$(otherId));
     }
+    function profile(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+    // Only followers can see a private account's recipes
     function canSee(userId) {
-      return signedIn() && (request.auth.uid == userId || !blocked(userId, request.auth.uid));
+      return signedIn() && (request.auth.uid == userId
+        || (!blocked(userId, request.auth.uid)
+          && (!profile(userId).get('private', false) || request.auth.uid in profile(userId).get('followers', []))));
+    }
+    function askedToFollow(userId, otherId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/followRequests/$(otherId));
     }
 
     // A like count may only move by one, together with your own like being added or removed
@@ -45,13 +54,38 @@ service cloud.firestore {
           && removed('followers').hasOnly([request.auth.uid])
           && added('following').size() == 0
           && removed('following').hasOnly([request.auth.uid])
-          && (added('followers').size() == 0 || !blocked(userId, request.auth.uid));
+          && (added('followers').size() == 0
+            || (!blocked(userId, request.auth.uid) && !resource.data.get('private', false)));
+      }
+      // Accepting a follow request adds one person, who has to have asked, to the end of your followers...
+      function acceptedOne() {
+        let followers = request.resource.data.followers;
+        let newest = followers[followers.size() - 1];
+        return added('followers').hasOnly([newest]) && askedToFollow(userId, newest);
+      }
+      // ...and you to the people they follow
+      function acceptedByMe() {
+        return changed().hasOnly(['following'])
+          && added('following').hasOnly([request.auth.uid])
+          && removed('following').size() == 0
+          && askedToFollow(request.auth.uid, userId);
       }
 
       allow read: if signedIn();
       allow create: if isMe(userId) && request.resource.data.get('followers', []) == [];
-      allow update: if (isMe(userId) && added('followers').size() == 0)
-        || (signedIn() && !isMe(userId) && onlyMyFollow());
+      allow update: if (isMe(userId) && (added('followers').size() == 0 || acceptedOne()))
+        || (signedIn() && !isMe(userId) && (onlyMyFollow() || acceptedByMe()));
+      allow delete: if isMe(userId);
+
+      // People asking to follow a private account. Only the two of them can see it.
+      match /followRequests/{otherId} {
+        allow read, delete: if isMe(userId) || isMe(otherId);
+        allow create: if isMe(otherId) && otherId != userId
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && profile(userId).get('private', false)
+          && !blocked(userId, otherId);
+      }
 
       // Only you can see who you've blocked
       match /blocked/{otherId} {
@@ -68,9 +102,9 @@ service cloud.firestore {
           || (canSee(userId) && changed().hasOnly(['likes']) && toggledLike(recipeId, resource.data.get('likes', 0)));
       }
 
-      // Saved recipes show on your profile, but only you can change them
+      // Saved recipes show on your profile unless you hide them, and only you can change them
       match /favorites/{recipeId} {
-        allow read: if canSee(userId);
+        allow read: if isMe(userId) || (canSee(userId) && profile(userId).get('showSaved', true));
         allow write: if isMe(userId);
       }
 
@@ -118,12 +152,14 @@ service cloud.firestore {
       }
 
       allow read: if inChat();
+      allow delete: if inChat() && resource.data.senderId == request.auth.uid;
       allow create: if inChat()
         && request.resource.data.senderId == request.auth.uid
         && request.resource.data.receiverId in chatId.split('_')
         && request.resource.data.receiverId != request.auth.uid
         && !blocked(request.resource.data.receiverId, request.auth.uid)
         && !blocked(request.auth.uid, request.resource.data.receiverId)
+        && profile(request.resource.data.receiverId).get('messages', true)
         && request.resource.data.text is string;
     }
 

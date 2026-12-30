@@ -92,7 +92,7 @@ const GroceryListScreen = () => {
                 onSubmitEditing={add}
                 submitBehavior="submit"
                 returnKeyType="done"
-                right={<IconButton icon="add-circle" label="Add item" color={colors.beet} onPress={add} />}
+                right={<IconButton icon="add-circle" label="Add item" color={colors.accent} onPress={add} />}
               />
             </View>
           }

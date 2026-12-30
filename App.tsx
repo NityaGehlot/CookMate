@@ -17,10 +17,10 @@ import { LikesProvider } from './LikesContext';
 import { takeLinkedRecipe } from './links';
 import { FavoritesProvider } from './FavoritesContext';
 import { HistoryProvider } from './HistoryContext';
-import { ThemeProvider } from './ThemeContext';
 import { DialogHost } from './Dialog';
 import { NavigationBar } from './Navigation';
 import SideNav from './SideNav';
+import { screen } from './ui';
 import { colors, useWide } from './theme';
 import LoginScreen from './LoginScreen';
 import HomeScreen from './HomeScreen';
@@ -34,7 +34,7 @@ import UploadRecipeScreen from './UploadRecipeScreen';
 import SearchUserScreen from './SearchUserScreen';
 import UserProfileScreen from './UserProfileScreen';
 import FollowersFollowingScreen from './FollowersFollowingScreen';
-import BlockedScreen from './BlockedScreen';
+import SettingsScreen from './SettingsScreen';
 import { SafetyHost } from './Safety';
 import MessagesScreen from './MessagesScreen';
 import MessageScreen from './MessageScreen';
@@ -61,7 +61,7 @@ const pageTitles: Record<string, string> = {
   History: 'History',
   UploadRecipeScreen: 'Upload a recipe',
   MessagesScreen: 'Messages',
-  BlockedScreen: 'Blocked people',
+  Settings: 'Settings',
 };
 
 export default function App() {
@@ -102,7 +102,7 @@ export default function App() {
 
   if (user === undefined || (!fontsLoaded && !fontError)) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.page }}>
         <Image source={require('./assets/images/CookMateLogo.png')} style={{ width: 97, height: 110 }} resizeMode="contain" />
       </View>
     );
@@ -110,55 +110,57 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <FavoritesProvider>
-          <HistoryProvider>
-            <LikesProvider>
-              <NavigationContainer
-                ref={navigationRef}
-                onReady={() => {
-                  showCurrent();
-                  openLink();
-                }}
-                onStateChange={() => {
-                  showCurrent();
-                  openLink();
-                }}
-                documentTitle={{
-                  formatter: (_, route) => (route && pageTitles[route.name] ? `CookMate: ${pageTitles[route.name]}` : 'CookMate'),
-                }}
-              >
-                <View style={{ flex: 1, flexDirection: 'row' }}>
-                  {user && wide && <SideNav current={screenName} onGo={go} />}
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Stack.Navigator screenOptions={{ headerShown: false, cardStyle: { flex: 1, backgroundColor: colors.white } }}>
-                      {!user ? (
-                        <Stack.Screen name="Login" component={LoginScreen} />
-                      ) : (
-                        <>
-                          <Stack.Screen name="Main" component={Tabs} />
-                          <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
-                          <Stack.Screen name="Favorite" component={FavoriteScreen} />
-                          <Stack.Screen name="History" component={HistoryScreen} />
-                          <Stack.Screen name="UploadRecipeScreen" component={UploadRecipeScreen} />
-                          <Stack.Screen name="SearchUserScreen" component={SearchUserScreen} />
-                          <Stack.Screen name="UserProfile" component={UserProfileScreen} />
-                          <Stack.Screen name="FollowersFollowingScreen" component={FollowersFollowingScreen} />
-                          <Stack.Screen name="BlockedScreen" component={BlockedScreen} />
-                          <Stack.Screen name="MessagesScreen" component={MessagesScreen} />
-                          <Stack.Screen name="MessageScreen" component={MessageScreen} />
-                        </>
-                      )}
-                    </Stack.Navigator>
-                  </View>
+      <FavoritesProvider>
+        <HistoryProvider>
+          <LikesProvider>
+            <NavigationContainer
+              ref={navigationRef}
+              onReady={() => {
+                showCurrent();
+                openLink();
+              }}
+              onStateChange={() => {
+                showCurrent();
+                openLink();
+              }}
+              documentTitle={{
+                formatter: (_, route) => (route && pageTitles[route.name] ? `CookMate: ${pageTitles[route.name]}` : 'CookMate'),
+              }}
+            >
+              <View style={{ flex: 1, flexDirection: 'row' }}>
+                {user && wide && <SideNav current={screenName} onGo={go} />}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Stack.Navigator
+                    // The navigator can't read the light and dark colors, so each page gets its background inside
+                    screenOptions={{ headerShown: false, cardStyle: { flex: 1, backgroundColor: 'transparent' } }}
+                    screenLayout={({ children }) => <View style={screen}>{children}</View>}
+                  >
+                    {!user ? (
+                      <Stack.Screen name="Login" component={LoginScreen} />
+                    ) : (
+                      <>
+                        <Stack.Screen name="Main" component={Tabs} />
+                        <Stack.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+                        <Stack.Screen name="Favorite" component={FavoriteScreen} />
+                        <Stack.Screen name="History" component={HistoryScreen} />
+                        <Stack.Screen name="UploadRecipeScreen" component={UploadRecipeScreen} />
+                        <Stack.Screen name="SearchUserScreen" component={SearchUserScreen} />
+                        <Stack.Screen name="UserProfile" component={UserProfileScreen} />
+                        <Stack.Screen name="FollowersFollowingScreen" component={FollowersFollowingScreen} />
+                        <Stack.Screen name="Settings" component={SettingsScreen} />
+                        <Stack.Screen name="MessagesScreen" component={MessagesScreen} />
+                        <Stack.Screen name="MessageScreen" component={MessageScreen} />
+                      </>
+                    )}
+                  </Stack.Navigator>
                 </View>
-              </NavigationContainer>
-              <SafetyHost />
-              <DialogHost />
-            </LikesProvider>
-          </HistoryProvider>
-        </FavoritesProvider>
-      </ThemeProvider>
+              </View>
+            </NavigationContainer>
+            <SafetyHost />
+            <DialogHost />
+          </LikesProvider>
+        </HistoryProvider>
+      </FavoritesProvider>
     </SafeAreaProvider>
   );
 }

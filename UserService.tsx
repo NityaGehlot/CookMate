@@ -1,13 +1,25 @@
-import { addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { rememberPicture } from './pictures';
 import { CardRecipe, User } from './types';
 
-export type Person = { uid: string; username: string; followersCount: number };
+export type Person = {
+  uid: string; username: string; followersCount: number;
+  /** People have to ask before they can follow them. */
+  isPrivate: boolean;
+  /** False if they've turned messages off. */
+  takesMessages: boolean;
+};
 
 const toPerson = (uid: string, data: any): Person => {
   rememberPicture(uid, data);
-  return { uid, username: data?.username || 'Unknown cook', followersCount: data?.followers?.length ?? 0 };
+  return {
+    uid,
+    username: data?.username || 'Unknown cook',
+    followersCount: data?.followers?.length ?? 0,
+    isPrivate: Boolean(data?.private),
+    takesMessages: data?.messages !== false,
+  };
 };
 
 export const followerText = (count: number) => `${count} ${count === 1 ? 'follower' : 'followers'}`;
@@ -32,15 +44,39 @@ export const getCooks = (users: { id: string; data: () => any }[]): Person[] => 
 
 export const getAllCooks = async () => getCooks((await getDocs(collection(firestore, 'users'))).docs);
 
-export const setFollowing = (otherId: string, follow: boolean) => {
+/** Your request to follow a private account. */
+const myRequest = (otherId: string) => doc(firestore, 'users', otherId, 'followRequests', auth.currentUser!.uid);
+export const haveAskedToFollow = async (otherId: string) => (await getDoc(myRequest(otherId))).exists();
+export const stopAskingToFollow = (otherId: string) => deleteDoc(myRequest(otherId));
+
+/** Follows someone, or asks to if their account is private. Says which happened. */
+export const setFollowing = async (otherId: string, follow: boolean): Promise<'done' | 'asked'> => {
   const myId = auth.currentUser!.uid;
+  if (follow && (await getDoc(doc(firestore, 'users', otherId))).data()?.private) {
+    if (!(await haveAskedToFollow(otherId))) await setDoc(myRequest(otherId), { createdAt: serverTimestamp() });
+    return 'asked';
+  }
   const change = follow ? arrayUnion : arrayRemove;
   // Both or neither, so nobody follows someone who doesn't have them as a follower
   const batch = writeBatch(firestore);
   batch.update(doc(firestore, 'users', myId), { following: change(otherId) });
   batch.update(doc(firestore, 'users', otherId), { followers: change(myId) });
+  await batch.commit();
+  return 'done';
+};
+
+/** Lets someone who asked follow you. */
+export const acceptFollower = (otherId: string) => {
+  const myId = auth.currentUser!.uid;
+  const batch = writeBatch(firestore);
+  batch.update(doc(firestore, 'users', myId), { followers: arrayUnion(otherId) });
+  batch.update(doc(firestore, 'users', otherId), { following: arrayUnion(myId) });
+  batch.delete(doc(firestore, 'users', myId, 'followRequests', otherId));
   return batch.commit();
 };
+
+export const declineFollower = (otherId: string) =>
+  deleteDoc(doc(firestore, 'users', auth.currentUser!.uid, 'followRequests', otherId));
 
 export const getPeople = async (ids: string[] = []): Promise<Person[]> => {
   const users = await Promise.all(ids.map((id) => getDoc(doc(firestore, 'users', id))));
@@ -71,7 +107,7 @@ export const sendMessage = (otherId: string, text: string, recipe?: SharedRecipe
     ...(recipe ? { recipe } : {}),
   });
 
-/** Someone's own recipes or saved ones. Empty if they've blocked you. */
+/** Someone's own recipes or saved ones. Empty if they've blocked you, or don't let you see them. */
 export const getTheirRecipes = async (userId: string, list: 'uploadedRecipes' | 'favorites') => {
   try {
     return (await getDocs(collection(firestore, 'users', userId, list))).docs;

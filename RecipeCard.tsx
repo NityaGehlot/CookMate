@@ -51,7 +51,7 @@ const RecipeCard = ({ recipe, onRemove }: Props) => {
       )}
       {onRemove && (
         <View style={styles.corner}>
-          <IconButton icon="close" label={`Remove ${recipe.title}`} background={colors.white} onPress={onRemove} />
+          <IconButton icon="close" label={`Remove ${recipe.title}`} background={colors.page} onPress={onRemove} />
         </View>
       )}
     </View>

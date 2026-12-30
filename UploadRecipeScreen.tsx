@@ -74,12 +74,12 @@ export default function UploadRecipeScreen() {
           {photo ? (
             <>
               <Photo uri={photo} style={[styles.photo, { aspectRatio: wide ? 4 / 5 : 4 / 3 }]} />
-              <View style={styles.change}><T v="strong" color={colors.beet}>Change photo</T></View>
+              <View style={styles.change}><T v="strong" color={colors.accent}>Change photo</T></View>
             </>
           ) : (
             <View style={[styles.photo, styles.empty, { aspectRatio: wide ? 4 / 5 : 4 / 3 }]}>
-              <Ionicons name="camera" size={44} color={colors.beet} />
-              <T v="h2" color={colors.beet}>Add a photo</T>
+              <Ionicons name="camera" size={44} color={colors.accent} />
+              <T v="h2" color={colors.accent}>Add a photo</T>
               <T color={colors.mute} style={{ textAlign: 'center' }}>Show off the finished dish. JPG or PNG.</T>
             </View>
           )}
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   photo: { width: '100%', borderRadius: 24 },
   empty: {
     alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24,
-    borderWidth: 2, borderStyle: 'dashed', borderColor: colors.beet, backgroundColor: colors.petal,
+    borderWidth: 2, borderStyle: 'dashed', borderColor: colors.accent, backgroundColor: colors.petal,
   },
-  change: { position: 'absolute', left: 16, top: 16, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.white },
+  change: { position: 'absolute', left: 16, top: 16, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.page },
 });

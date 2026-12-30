@@ -35,13 +35,18 @@ const read = () => blocked;
 export const useBlocked = () => useSyncExternalStore(subscribe, read, read);
 
 /** Also makes you stop following each other. The database rules keep them away from you after this. */
-export const blockPerson = (otherId: string, username: string) => {
+export const blockPerson = async (otherId: string, username: string) => {
   const myId = auth.currentUser!.uid;
   const batch = writeBatch(firestore);
   batch.set(doc(firestore, 'users', myId, 'blocked', otherId), { username, createdAt: serverTimestamp() });
   batch.update(doc(firestore, 'users', myId), { following: arrayRemove(otherId), followers: arrayRemove(otherId) });
   batch.update(doc(firestore, 'users', otherId), { following: arrayRemove(myId), followers: arrayRemove(myId) });
-  return batch.commit();
+  await batch.commit();
+  // Neither of you is still asking to follow the other
+  await Promise.all([
+    deleteDoc(doc(firestore, 'users', myId, 'followRequests', otherId)),
+    deleteDoc(doc(firestore, 'users', otherId, 'followRequests', myId)),
+  ]).catch((error) => console.error('Clearing follow requests failed:', error));
 };
 
 export const unblockPerson = (otherId: string) => deleteDoc(doc(firestore, 'users', auth.currentUser!.uid, 'blocked', otherId));

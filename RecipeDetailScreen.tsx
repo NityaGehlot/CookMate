@@ -6,7 +6,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs } from 'firebase/firestore'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth, firestore } from './firebase';
 import { useBlocked } from './blocks';
-import { unblock } from './BlockedScreen';
+import { unblock } from './SettingsPages';
 import { useHistory } from './HistoryContext';
 import { showDialog, showToast } from './Dialog';
 import { Avatar, Button, fullPage, Header, IconButton, Loading, Notice, page, Plate, screen, T } from './ui';
@@ -141,7 +141,7 @@ const RecipeDetailScreen = () => {
   const follow = async () => {
     setFollowingState(true);
     try {
-      await setFollowing(recipeOwnerId!, true);
+      if (await setFollowing(recipeOwnerId!, true) === 'asked') showToast(`You asked to follow ${ownerName || 'this cook'}`);
     } catch (error) {
       console.error('Following failed:', error);
       setFollowingState(false);
@@ -215,7 +215,7 @@ const RecipeDetailScreen = () => {
   // Stays in reach on phones, and scrolls away with the dish on computers
   const back = (
     <View style={[styles.back, { top: top + 20 }]}>
-      <IconButton icon="chevron-back" label="Back" background={colors.white} onPress={goBack} />
+      <IconButton icon="chevron-back" label="Back" background={colors.page} onPress={goBack} />
     </View>
   );
 

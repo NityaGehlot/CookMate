@@ -15,7 +15,7 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type TProps = TextProps & { v?: 'h1' | 'h2' | 'h3' | 'body' | 'strong' | 'meta'; color?: string };
 
 /** All text in the app. */
-export const T = ({ v = 'body', color = colors.aubergine, style, ...props }: TProps) => (
+export const T = ({ v = 'body', color = colors.ink, style, ...props }: TProps) => (
   <Text role={v === 'h1' || v === 'h2' ? 'heading' : undefined} {...props} style={[type[v], { color }, style]} />
 );
 
@@ -33,7 +33,7 @@ type ButtonProps = {
 
 const buttonColors = {
   primary: [colors.beet, colors.white],
-  quiet: [colors.petal, colors.beet],
+  quiet: [colors.petal, colors.accent],
   danger: [colors.danger, colors.white],
   coral: [colors.coral, colors.aubergine],
   onColor: [colors.white, colors.beet],
@@ -70,7 +70,7 @@ type IconButtonProps = {
   selected?: boolean;
 };
 
-export const IconButton = ({ icon, label, onPress, color = colors.aubergine, background, selected }: IconButtonProps) => (
+export const IconButton = ({ icon, label, onPress, color = colors.ink, background, selected }: IconButtonProps) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={label}
@@ -96,7 +96,7 @@ export const Field = ({ label, dark, right, left, fieldColor, style, multiline, 
           styles.field,
           { backgroundColor: fieldColor ?? (dark ? colors.aubergineSoft : colors.petal) },
           multiline && { alignItems: 'flex-start' },
-          focused && { borderColor: dark || fieldColor ? colors.coral : colors.beet },
+          focused && { borderColor: dark || fieldColor ? colors.coral : colors.accent },
         ]}
       >
         {left && <Ionicons name={left} size={22} color={colors.mute} style={{ marginRight: 10 }} />}
@@ -107,7 +107,7 @@ export const Field = ({ label, dark, right, left, fieldColor, style, multiline, 
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           {...props}
-          style={[styles.input, { color: dark ? colors.white : colors.aubergine }, multiline && styles.multiline, style]}
+          style={[styles.input, { color: dark ? colors.white : colors.ink }, multiline && styles.multiline, style]}
         />
         {right}
       </View>
@@ -156,7 +156,7 @@ export const Plate = ({ uri, title, size, style }: { uri?: string; title?: strin
   if ((!uri || failed === uri) && title) {
     return (
       <View style={[shape, styles.dish, style]}>
-        <View style={[StyleSheet.absoluteFill, { margin: size * 0.1, borderRadius: size / 2, borderWidth: Math.max(1, size * 0.008), borderColor: colors.line }]} />
+        <View style={[StyleSheet.absoluteFill, { margin: size * 0.1, borderRadius: size / 2, borderWidth: Math.max(1, size * 0.008), borderColor: '#E6D3E3' }]} />
         <Text aria-hidden style={{ fontSize: size * 0.42, lineHeight: size * 0.54 }}>{dishPicture(title)}</Text>
       </View>
     );
@@ -183,7 +183,7 @@ export const Avatar = ({ uid, name, size = 52 }: { uid?: string; name?: string; 
   const picture = usePicture(uid);
   return picture ? <Plate uri={picture} size={size} /> : (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Text style={{ fontFamily: fonts.heading, fontSize: size * 0.42, color: colors.beet }}>
+      <Text style={{ fontFamily: fonts.heading, fontSize: size * 0.42, color: colors.accent }}>
         {name?.charAt(0).toUpperCase() || '?'}
       </Text>
     </View>
@@ -216,9 +216,9 @@ export const Segments = <K extends string>({ options, value, onChange }: {
         role="tab"
         aria-selected={key === value}
         onPress={() => onChange(key)}
-        style={[styles.segment, key === value && { backgroundColor: colors.white }]}
+        style={[styles.segment, key === value && { backgroundColor: colors.page }]}
       >
-        <T v="strong" color={key === value ? colors.beet : colors.mute}>{label}</T>
+        <T v="strong" color={key === value ? colors.accent : colors.mute}>{label}</T>
       </Pressable>
     ))}
   </View>
@@ -231,7 +231,7 @@ export const Chip = ({ label, on, onPress }: { label: string; on: boolean; onPre
     onPress={onPress}
     style={[styles.chip, on && { backgroundColor: colors.beet }]}
   >
-    <T v="strong" color={on ? colors.white : colors.aubergine}>{label}</T>
+    <T v="strong" color={on ? colors.white : colors.ink}>{label}</T>
   </Pressable>
 );
 
@@ -242,7 +242,7 @@ export const CheckRow = ({ label, on, onPress, strike }: { label: string; on: bo
     </View>
     <T
       style={[{ flex: 1 }, strike && on && { textDecorationLine: 'line-through' }]}
-      color={strike && on ? colors.mute : colors.aubergine}
+      color={strike && on ? colors.mute : colors.ink}
     >
       {label}
     </T>
@@ -260,7 +260,7 @@ export const Notice = ({ title, message, action, onPress }: {
   </View>
 );
 
-export const Loading = ({ color = colors.beet }: { color?: string }) => (
+export const Loading = ({ color = colors.accent }: { color?: string }) => (
   <ActivityIndicator accessibilityLabel="Loading" size="large" color={color} style={{ margin: 40 }} />
 );
 
@@ -289,7 +289,7 @@ export const Header = ({ title, back, right, full }: { title: string; back?: boo
 export const page: ViewStyle = { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 22 };
 /** For pages of photos, which can use the whole window. */
 export const fullPage: ViewStyle = { width: '100%', maxWidth: 1560, alignSelf: 'center', paddingHorizontal: 22 };
-export const screen: ViewStyle = { flex: 1, backgroundColor: colors.white };
+export const screen: ViewStyle = { flex: 1, backgroundColor: colors.page };
 
 const type = StyleSheet.create({
   h1: { fontFamily: fonts.heading, fontSize: 32, lineHeight: 36, letterSpacing: -0.4 },
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 21, backgroundColor: colors.petal },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingVertical: 6 },
   checkBox: {
-    width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: '#A98CAD', backgroundColor: colors.white,
+    width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: '#A98CAD', backgroundColor: colors.page,
     alignItems: 'center', justifyContent: 'center',
   },
   notice: { paddingVertical: 24 },

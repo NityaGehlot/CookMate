@@ -24,7 +24,7 @@ export const NavigationBar = ({ state, navigation }: BottomTabBarProps) => {
 
   const tabs = state.routes.map((route, index) => {
     const on = state.index === index;
-    const color = on ? colors.beet : colors.mute;
+    const color = on ? colors.accent : colors.mute;
     return (
       <Pressable
         key={route.key}
@@ -38,7 +38,7 @@ export const NavigationBar = ({ state, navigation }: BottomTabBarProps) => {
         style={styles.item}
       >
         {route.name === 'Profile' && picture
-          ? <View style={[styles.me, on && { borderColor: colors.beet }]}><Avatar uid={uid} size={21} /></View>
+          ? <View style={[styles.me, on && { borderColor: colors.accent }]}><Avatar uid={uid} size={21} /></View>
           : <Ionicons name={icons[route.name][on ? 0 : 1] as any} size={25} color={color} />}
         <T v="meta" color={color} style={styles.label}>{route.name}</T>
       </Pressable>
@@ -67,7 +67,7 @@ export const NavigationBar = ({ state, navigation }: BottomTabBarProps) => {
 };
 
 const styles = StyleSheet.create({
-  bar: { paddingTop: 8, backgroundColor: colors.white, borderTopWidth: 2, borderTopColor: colors.petal },
+  bar: { paddingTop: 8, backgroundColor: colors.page, borderTopWidth: 2, borderTopColor: colors.petal },
   items: { flexDirection: 'row', width: '100%', maxWidth: 620, alignSelf: 'center' },
   item: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: fonts.strong, fontSize: 12, lineHeight: 17 },

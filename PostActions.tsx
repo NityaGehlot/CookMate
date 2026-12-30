@@ -54,10 +54,10 @@ const PostActions = ({ recipe, comments = 0, onComment, layout, onPhoto }: Props
           onPress={onPress}
           style={({ pressed }) => [styles.action, pressed && { transform: [{ scale: 0.88 }] }]}
         >
-          <View style={[styles.circle, { backgroundColor: onPhoto ? (layout === 'row' ? colors.aubergineSoft : 'rgba(52, 20, 58, 0.55)') : layout === 'side' ? colors.petal : colors.white }]}>
-            <Ionicons name={icon as any} size={25} color={on ? (onPhoto ? tint : colors.beet) : onPhoto ? colors.white : colors.aubergine} />
+          <View style={[styles.circle, { backgroundColor: onPhoto ? (layout === 'row' ? colors.aubergineSoft : 'rgba(52, 20, 58, 0.55)') : layout === 'side' ? colors.petal : colors.page }]}>
+            <Ionicons name={icon as any} size={25} color={on ? (onPhoto ? tint : colors.accent) : onPhoto ? colors.white : colors.ink} />
           </View>
-          <T style={styles.count} color={onPhoto ? colors.white : colors.aubergine}>{text}</T>
+          <T style={styles.count} color={onPhoto ? colors.white : colors.ink}>{text}</T>
         </Pressable>
       ))}
       <ShareSheet recipe={recipe} visible={sharing} onClose={() => setSharing(false)} />

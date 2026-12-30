@@ -18,6 +18,7 @@ const items: Item[] = [
   { label: 'Saved', screen: 'Favorite', icon: 'bookmark' },
   { label: 'History', screen: 'History', icon: 'time' },
   { label: 'Profile', screen: 'Profile', tab: true, icon: 'person' },
+  { label: 'Settings', screen: 'Settings', icon: 'settings' },
 ];
 
 type Props = {
@@ -64,10 +65,10 @@ const SideNav = ({ current, onGo }: Props) => {
               style={({ hovered }: any) => [styles.item, !full && styles.centered, hovered && { backgroundColor: colors.petal }]}
             >
               {screen === 'Profile' && picture
-                ? <View style={[styles.me, on && { borderColor: colors.beet }]}><Avatar uid={uid} size={26} /></View>
-                : <Ionicons name={(on ? icon : `${icon}-outline`) as any} size={26} color={on ? colors.beet : colors.aubergine} />}
+                ? <View style={[styles.me, on && { borderColor: colors.accent }]}><Avatar uid={uid} size={26} /></View>
+                : <Ionicons name={(on ? icon : `${icon}-outline`) as any} size={26} color={on ? colors.accent : colors.ink} />}
               {full && (
-                <T color={on ? colors.beet : colors.aubergine} style={{ fontFamily: on ? fonts.strong : fonts.body, fontSize: 17 }}>{label}</T>
+                <T color={on ? colors.accent : colors.ink} style={{ fontFamily: on ? fonts.strong : fonts.body, fontSize: 17 }}>{label}</T>
               )}
             </Pressable>
           );
@@ -106,7 +107,7 @@ const SideNav = ({ current, onGo }: Props) => {
 };
 
 const styles = StyleSheet.create({
-  side: { backgroundColor: colors.white, borderRightWidth: 2, borderRightColor: colors.petal },
+  side: { backgroundColor: colors.page, borderRightWidth: 2, borderRightColor: colors.petal },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, marginBottom: 20 },
   centered: { justifyContent: 'center', paddingHorizontal: 0 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 48, paddingHorizontal: 12, borderRadius: 12 },

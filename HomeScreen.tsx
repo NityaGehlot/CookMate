@@ -7,7 +7,7 @@ import Cooks from './Cooks';
 import FeedPost from './FeedPost';
 import Ingredients from './Ingredients';
 import Steps from './Steps';
-import { showDialog } from './Dialog';
+import { showDialog, showToast } from './Dialog';
 import { Button, IconButton, Loading, Notice, Segments, T } from './ui';
 import { colors, fonts, useContentWidth, useWide } from './theme';
 import { auth } from './firebase';
@@ -135,7 +135,7 @@ const HomeScreen = () => {
   const follow = async (cook: string, name = 'this cook') => {
     setFollowed((prev) => [...prev, cook]);
     try {
-      await setFollowing(cook, true);
+      if (await setFollowing(cook, true) === 'asked') showToast(`You asked to follow ${name}`);
     } catch (error) {
       console.error('Following failed:', error);
       setFollowed((prev) => prev.filter((id) => id !== cook));
@@ -147,7 +147,7 @@ const HomeScreen = () => {
   const onPhoto = feed.length > 0;
 
   return (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: computer ? colors.white : colors.aubergine }}>
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: computer ? colors.page : colors.aubergine }}>
       <View style={{ flex: 1, minWidth: 0 }} onLayout={(event) => setHeight(Math.round(event.nativeEvent.layout.height))}>
         {height > 0 && feed.length > 0 && (
           <ScrollView
@@ -179,7 +179,7 @@ const HomeScreen = () => {
 
         {feed.length === 0 && (
           <ScrollView contentContainerStyle={[styles.empty, { paddingTop: top + 90 }]}>
-            {waiting ? <Loading color={computer ? colors.beet : colors.white} /> : (
+            {waiting ? <Loading color={computer ? colors.accent : colors.white} /> : (
               <View style={styles.emptyCard}>
                 {tab === 'following' ? (
                   <>
@@ -195,7 +195,7 @@ const HomeScreen = () => {
         <View style={[styles.tabs, { top: top + (computer ? 28 : 12), pointerEvents: 'box-none' }]}>
           <View role="tablist" style={{ flexDirection: 'row', gap: 22 }}>
             {([['following', 'Following'], ['forYou', 'For You']] as [Tab, string][]).map(([key, label]) => {
-              const color = onPhoto || !computer ? colors.white : colors.aubergine;
+              const color = onPhoto || !computer ? colors.white : colors.ink;
               return (
                 <Pressable key={key} role="tab" aria-selected={tab === key} onPress={() => changeTab(key)} style={styles.tab}>
                   <T color={color} style={{ fontFamily: fonts.title, fontSize: 18, opacity: tab === key ? 1 : 0.75 }}>{label}</T>
@@ -262,8 +262,8 @@ const styles = StyleSheet.create({
   arrows: { position: 'absolute', right: 20, top: '50%', marginTop: -56, gap: 12 },
   arrow: { width: 50, paddingHorizontal: 0, borderRadius: 25 },
   empty: { flexGrow: 1, alignItems: 'center', padding: 22 },
-  emptyCard: { width: '100%', maxWidth: 460, paddingHorizontal: 22, borderRadius: 22, backgroundColor: colors.white },
-  panel: { width: 384, borderLeftWidth: 2, borderLeftColor: colors.petal, backgroundColor: colors.white },
+  emptyCard: { width: '100%', maxWidth: 460, paddingHorizontal: 22, borderRadius: 22, backgroundColor: colors.page },
+  panel: { width: 384, borderLeftWidth: 2, borderLeftColor: colors.petal, backgroundColor: colors.page },
 });
 
 export default HomeScreen;

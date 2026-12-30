@@ -5,10 +5,10 @@ import { doc, getDoc } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
 import { useBlocked } from './blocks';
-import { unblock } from './BlockedScreen';
+import { unblock } from './SettingsPages';
 import { showSafety } from './Safety';
-import { showDialog } from './Dialog';
-import { getTheirRecipes, setFollowing } from './UserService';
+import { showDialog, showToast } from './Dialog';
+import { getTheirRecipes, haveAskedToFollow, setFollowing, stopAskingToFollow } from './UserService';
 import { rememberPicture } from './pictures';
 import { ProfileTop } from './ProfileParts';
 import { Button, fullPage, Header, IconButton, Loading, Notice, screen, Segments } from './ui';
@@ -22,6 +22,7 @@ const UserProfileScreen = () => {
   const [person, setPerson] = useState<any>(null);
   const [uploads, setUploads] = useState<Recipe[]>([]);
   const [favorites, setFavorites] = useState<Recipe[]>([]);
+  const [asked, setAsked] = useState(false); // to follow a private account
   const [followsMe, setFollowsMe] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,6 +41,7 @@ const UserProfileScreen = () => {
       setUploads(shared.map((r) => ({ ...(r.data() as Recipe), id: r.id, uploaderId: userId })));
       setFavorites(withoutRemoved(saved).map((r) => ({ ...(r.data() as Recipe), id: r.id })));
       rememberPicture(userId, data);
+      setAsked(Boolean(data?.private) && userId !== myId && !(data?.followers ?? []).includes(myId) && await haveAskedToFollow(userId));
       setPerson(data ?? {});
     } catch (error) {
       console.error('Loading a profile failed:', error);
@@ -58,7 +60,20 @@ const UserProfileScreen = () => {
   const toggleFollow = async () => {
     setBusy(true);
     try {
-      await setFollowing(userId, !isFollowing);
+      if (asked) {
+        await stopAskingToFollow(userId);
+        setAsked(false);
+        return;
+      }
+      if (await setFollowing(userId, !isFollowing) === 'asked') {
+        setAsked(true);
+        showToast(`We'll let ${name} know you want to follow them`);
+        return;
+      }
+      if (isFollowing && person.private) { // Their recipes are hidden from you now
+        await load();
+        return;
+      }
       setPerson((prev: any) => ({
         ...prev, followers: isFollowing ? followers.filter((id) => id !== myId) : [...followers, myId],
       }));
@@ -70,6 +85,7 @@ const UserProfileScreen = () => {
     }
   };
 
+  const hidden = person?.private && !isFollowing && userId !== myId;
   const list = section === 'uploads' ? uploads : favorites;
 
   return (
@@ -88,42 +104,53 @@ const UserProfileScreen = () => {
             <ProfileTop
               name={name}
               uid={userId}
+              bio={person.bio}
+              isPrivate={person.private}
               counts={[
                 { label: 'following', value: person.following?.length ?? 0 },
                 { label: followers.length === 1 ? 'follower' : 'followers', value: followers.length },
-                { label: 'uploads', value: uploads.length },
+                ...(hidden ? [] : [{ label: uploads.length === 1 ? 'upload' : 'uploads', value: uploads.length }]),
               ]}
             >
               {userId !== myId && (
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 16, maxWidth: 420 }}>
                   <Button
-                    label={isFollowing ? 'Unfollow' : 'Follow'}
-                    kind={isFollowing ? 'quiet' : 'primary'}
+                    label={isFollowing ? 'Unfollow' : asked ? 'Cancel request' : 'Follow'}
+                    kind={isFollowing || asked ? 'quiet' : 'primary'}
                     busy={busy}
                     onPress={toggleFollow}
                     style={{ flex: 1 }}
                   />
-                  {isFollowing && followsMe && (
+                  {isFollowing && followsMe && person.messages !== false && (
                     <Button label="Message" style={{ flex: 1 }} onPress={() => navigation.navigate('MessageScreen', { userId, username: name })} />
                   )}
                 </View>
               )}
             </ProfileTop>
-            <Segments
-              value={section}
-              onChange={setSection}
-              options={[{ key: 'uploads', label: 'Uploads' }, { key: 'favorites', label: 'Saved' }]}
-            />
-            <View style={{ marginTop: 20 }}>
-              <RecipeGrid recipes={list} />
-              {list.length === 0 && (
-                <Notice
-                  title={section === 'uploads' ? 'Nothing uploaded yet' : 'Nothing saved yet'}
-                  message={section === 'uploads' ? `Recipes ${name} uploads will show up here.` : `Recipes ${name} saves will show up here.`}
-                />
-              )}
-              {list.length < 6 && <MoreToCook />}
-            </View>
+            {hidden ? (
+              <>
+                <Notice title="This account is private" message={asked ? `You'll see ${name}'s recipes if they accept your request.` : `Follow ${name} to ask to see their recipes.`} />
+                <MoreToCook />
+              </>
+            ) : (
+              <>
+                {person.showSaved !== false && <Segments
+                  value={section}
+                  onChange={setSection}
+                  options={[{ key: 'uploads', label: 'Uploads' }, { key: 'favorites', label: 'Saved' }]}
+                />}
+                <View style={{ marginTop: 20 }}>
+                  <RecipeGrid recipes={list} />
+                  {list.length === 0 && (
+                    <Notice
+                      title={section === 'uploads' ? 'Nothing uploaded yet' : 'Nothing saved yet'}
+                      message={section === 'uploads' ? `Recipes ${name} uploads will show up here.` : `Recipes ${name} saves will show up here.`}
+                    />
+                  )}
+                  {list.length < 6 && <MoreToCook />}
+                </View>
+              </>
+            )}
           </>
         )}
       </ScrollView>

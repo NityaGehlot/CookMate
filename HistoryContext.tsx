@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { auth, firestore } from './firebase'; // Adjust this import if needed
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, setDoc, deleteDoc, getDocs } from 'firebase/firestore';
+import { getMe } from './me';
 import { deleteRemoved, withoutRemoved } from './stored';
 import { Recipe } from './types'; // Correct shared type
 
@@ -10,6 +11,7 @@ type HistoryContextType = {
   addToHistory: (recipe: Recipe) => void;
   removeHistory: (recipeId: number | string) => void;
   isInHistory: (recipeId: number | string) => boolean;
+  clearHistory: () => Promise<void>;
 };
 
 export const HistoryContext = createContext<HistoryContextType>({
@@ -17,6 +19,7 @@ export const HistoryContext = createContext<HistoryContextType>({
   addToHistory: () => {},
   removeHistory: () => {},
   isInHistory: () => false,
+  clearHistory: async () => {},
 });
 
 export const useHistory = () => useContext(HistoryContext);
@@ -63,7 +66,7 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
 
   // Add a recipe to history
   const addToHistory = async (recipe: Recipe) => {
-    if (!userId) return; // Ensure user is logged in
+    if (!userId || getMe()?.keepHistory === false) return; // Not logged in, or history is paused
 
     const ref = doc(firestore, 'users', userId, 'history', recipe.id.toString());
     await setDoc(ref, recipe); // Save recipe to Firestore history
@@ -84,13 +87,20 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
     loadHistory(userId!); // Re-fetch the history to ensure synchronization with Firestore
   };
 
+  const clearHistory = async () => {
+    if (!userId) return;
+    const saved = await getDocs(collection(firestore, 'users', userId, 'history'));
+    await Promise.all(saved.docs.map((entry) => deleteDoc(entry.ref)));
+    setHistory([]);
+  };
+
   // Check if a recipe is in history
   const isInHistory = (recipeId: number | string) => {
     return history.some(r => String(r.id) === String(recipeId)); // Check if the recipe is in history
   };
 
   return (
-    <HistoryContext.Provider value={{ history, addToHistory, removeHistory, isInHistory }}>
+    <HistoryContext.Provider value={{ history, addToHistory, removeHistory, isInHistory, clearHistory }}>
       {children}
     </HistoryContext.Provider>
   );

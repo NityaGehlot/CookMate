@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth, firestore } from './firebase';
 import { useBlocked } from './blocks';
+import { useMe } from './me';
 import { showSafety } from './Safety';
 import { showDialog } from './Dialog';
 import { Field, Header, IconButton, Loading, Notice, page, screen, T } from './ui';
@@ -17,6 +18,8 @@ type Message = { id: string; text: string; senderId: string; recipe?: SharedReci
 const Chat = ({ userId, username, back }: { userId: string; username: string; back?: boolean }) => {
   const { open } = useRecipeActions();
   const blocked = useBlocked().has(userId);
+  const mineOff = useMe()?.messages === false;
+  const [theirsOff, setTheirsOff] = useState(false);
   const { bottom } = useSafeAreaInsets();
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -34,6 +37,15 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
     ),
     [userId]
   );
+
+  useEffect(
+    () => onSnapshot(doc(firestore, 'users', userId), (person) => setTheirsOff(person.data()?.messages === false), () => {}),
+    [userId]
+  );
+
+  const closed = blocked ? `You blocked ${username}, so you can't message each other.`
+    : mineOff ? "You've turned messages off. Turn them on in Settings, under Privacy."
+    : theirsOff ? `${username} has turned messages off.` : '';
 
   const send = async () => {
     const message = text.trim();
@@ -63,7 +75,7 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
         renderItem={({ item }) => {
           const mine = item.senderId === auth.currentUser?.uid;
-          const color = mine ? colors.white : colors.aubergine;
+          const color = mine ? colors.white : colors.ink;
           const { recipe } = item;
           return (
             <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
@@ -87,14 +99,14 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
         }
       />
       <View style={[page, { paddingTop: 8, paddingBottom: bottom + 16 }]}>
-        {blocked ? <T color={colors.mute}>You blocked {username}, so you can't message each other.</T> : <Field
+        {closed ? <T color={colors.mute}>{closed}</T> : <Field
           placeholder={`Message ${username}`}
           value={text}
           onChangeText={setText}
           onSubmitEditing={send}
           submitBehavior="submit"
           returnKeyType="send"
-          right={<IconButton icon="send" label="Send" color={colors.beet} onPress={send} />}
+          right={<IconButton icon="send" label="Send" color={colors.accent} onPress={send} />}
         />}
       </View>
     </KeyboardAvoidingView>

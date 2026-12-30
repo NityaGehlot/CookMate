@@ -148,7 +148,7 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded, write
                 <T>{item.text}</T>
                 {deleting === item.id && (
                   <View style={{ flexDirection: 'row', gap: 20 }}>
-                    <TextButton label="Delete comment" color={colors.danger} onPress={() => remove(item.id)} />
+                    <TextButton label="Delete comment" color={colors.alert} onPress={() => remove(item.id)} />
                     <TextButton label="Keep it" color={colors.mute} onPress={() => setDeleting(undefined)} />
                   </View>
                 )}
@@ -174,7 +174,7 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded, write
         )}
       </ScrollView>
       <View style={[styles.write, { paddingBottom: bottom + 16 }]}>
-        {problem !== '' && <T v="meta" color={colors.danger} accessibilityLiveRegion="polite" style={{ marginBottom: 8 }}>{problem}</T>}
+        {problem !== '' && <T v="meta" color={colors.alert} accessibilityLiveRegion="polite" style={{ marginBottom: 8 }}>{problem}</T>}
         <Field
           ref={field}
           placeholder="Add a comment"
@@ -184,7 +184,7 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded, write
           submitBehavior="submit"
           returnKeyType="send"
           maxLength={500}
-          right={<IconButton icon="send" label="Post comment" color={colors.beet} onPress={post} />}
+          right={<IconButton icon="send" label="Post comment" color={colors.accent} onPress={post} />}
         />
       </View>
     </View>
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
   comment: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
   write: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderTopColor: colors.petal },
   sheet: {
-    height: '75%', width: '100%', maxWidth: 620, alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', backgroundColor: colors.white,
+    height: '75%', width: '100%', maxWidth: 620, alignSelf: 'center', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', backgroundColor: colors.page,
     boxShadow: '0 -6px 30px rgba(52, 20, 58, 0.3)',
   },
 });
