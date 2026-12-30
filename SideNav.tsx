@@ -75,12 +75,12 @@ const SideNav = ({ current, onGo }: Props) => {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Share a recipe"
+          accessibilityLabel="Upload a recipe"
           onPress={() => onGo('UploadRecipeScreen')}
           style={({ pressed }) => [styles.share, pressed && { opacity: 0.8 }]}
         >
           <Ionicons name="add" size={24} color={colors.white} />
-          {full && <T color={colors.white} style={{ fontFamily: fonts.title, fontSize: 17 }}>Share a recipe</T>}
+          {full && <T color={colors.white} style={{ fontFamily: fonts.title, fontSize: 17 }}>Upload a recipe</T>}
         </Pressable>
 
         {following.length > 0 && (

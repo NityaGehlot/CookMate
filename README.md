@@ -20,7 +20,7 @@ come back to it and started refining it: putting it on the web, fixing bugs, and
 - **Like, save, comment on and share** any recipe, or copy a link to it.
 - **Build a grocery list** from a recipe's ingredients, add your own items, check them off, and find
   a store nearby.
-- **Share your own recipes** with a photo, and explore what other people have uploaded.
+- **Upload your own recipes** with a photo, and explore what other people have uploaded.
 - **Connect with friends.** Add a profile picture, follow people, send recipes, and message anyone who follows you back.
 
 ## Built with
@@ -28,7 +28,8 @@ come back to it and started refining it: putting it on the web, fixing bugs, and
 - [React Native](https://reactnative.dev) and [Expo](https://expo.dev), in TypeScript, for iOS,
   Android and the web
 - [Firebase](https://firebase.google.com) for accounts, data and photos
-- [Spoonacular](https://spoonacular.com/food-api) for recipes
+- [TheMealDB](https://www.themealdb.com) for recipes and photos, saved in `data/recipes.json`
+- [Spoonacular](https://spoonacular.com/food-api) for extra search results
 
 ## Run it yourself
 
@@ -39,7 +40,7 @@ npm install
 npm run web
 ```
 
-Recipes come through a small server in `backend/` that keeps the Spoonacular key private. To run it or
+Most recipes come from `data/recipes.json`. Extra search results come through a small server in `backend/` that keeps the Spoonacular key private. To run it or
 put it online, see [docs/hosting.md](docs/hosting.md).
 
 Every push to `main` publishes the web app through GitHub Actions

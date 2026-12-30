@@ -115,12 +115,14 @@ export const Field = ({ label, dark, right, left, fieldColor, style, multiline, 
   );
 };
 
-/** Spoonacular serves small pictures by default; ask for the size we show. */
-const sized = (uri: string, size: number) =>
-  size > 200 ? uri.replace(/-\d+x\d+(\.\w+)$/, '-636x393$1') : uri;
+/** Recipe sites offer several sizes of each photo; ask for the one we show. */
+const sized = (uri: string, size: number) => {
+  if (uri.startsWith('https://www.themealdb.com/images/media/meals/')) return size > 450 ? uri : `${uri}/${size > 200 ? 'large' : 'small'}`;
+  return size > 200 ? uri.replace(/-\d+x\d+(\.\w+)$/, '-636x393$1') : uri;
+};
 
 /** A dish photo that fills whatever shape it's given. */
-export const Photo = ({ uri, title, style }: { uri?: string; title?: string; style?: any }) => {
+export const Photo = ({ uri, title, size = 400, style }: { uri?: string; title?: string; /** About how wide it shows. */ size?: number; style?: any }) => {
   const [failed, setFailed] = useState<string>();
   if (!uri || failed === uri) {
     if (title) {
@@ -138,7 +140,7 @@ export const Photo = ({ uri, title, style }: { uri?: string; title?: string; sty
   }
   return (
     <Image
-      source={{ uri: sized(uri, 400) }}
+      source={{ uri: sized(uri, size) }}
       onError={() => setFailed(uri)}
       resizeMode="cover"
       style={[{ backgroundColor: colors.petal }, style]}

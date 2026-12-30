@@ -104,7 +104,7 @@ const ProfileScreen = () => {
           counts={[
             { label: 'following', value: following.length, onPress: () => showPeople('following') },
             { label: followers.length === 1 ? 'follower' : 'followers', value: followers.length, onPress: () => showPeople('followers') },
-            { label: 'shared', value: uploads?.length ?? 0 },
+            { label: 'uploads', value: uploads?.length ?? 0 },
           ]}
         >
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
@@ -115,7 +115,7 @@ const ProfileScreen = () => {
         <Segments
           value={section}
           onChange={setSection}
-          options={[{ key: 'uploads', label: 'Shared' }, { key: 'favorites', label: 'Saved' }, { key: 'history', label: 'History' }]}
+          options={[{ key: 'uploads', label: 'Uploads' }, { key: 'favorites', label: 'Saved' }, { key: 'history', label: 'History' }]}
         />
         <View style={{ marginTop: 20 }}>
           {section !== 'uploads' && list.length > 0 && (
@@ -133,7 +133,7 @@ const ProfileScreen = () => {
             : section === 'history' ? <Notice title="No history yet" message="Recipes you open show up here so you can find them again." action="Find a recipe" onPress={findRecipe} />
             : failed ? <Notice title="Couldn't load your recipes" message="Check your connection and try again." action="Try again" onPress={load} />
             : !uploads ? <Loading />
-            : <Notice title="Share your first recipe" message="Recipes you share show up here and in Explore." action="Share a recipe" onPress={upload} />
+            : <Notice title="Upload your first recipe" message="Recipes you upload show up here and in Explore." action="Upload a recipe" onPress={upload} />
           )}
           {list.length < 6 && <MoreToCook title={section === 'uploads' ? 'Need an idea?' : 'More to cook'} />}
         </View>

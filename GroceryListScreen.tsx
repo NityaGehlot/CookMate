@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FlatList, Linking, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, writeBatch, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { showDialog } from './Dialog';
 import { RecipeLine } from './RecipeCard';
@@ -64,7 +64,11 @@ const GroceryListScreen = () => {
   };
 
   const remove = (list: Item[]) =>
-    run("Couldn't clear your list", () => Promise.all(list.map((item) => deleteDoc(doc(firestore, path, item.id)))));
+    run("Couldn't clear your list", () => {
+      const batch = writeBatch(firestore);
+      list.forEach((item) => batch.delete(doc(firestore, path, item.id)));
+      return batch.commit();
+    });
 
   const done = items?.filter((item) => item.checked) ?? [];
   // Things still to buy come first

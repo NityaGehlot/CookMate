@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, setDoc, deleteDoc, collection, getDocs, Firestore } from 'firebase/firestore';
-import { enableIndexedDbPersistence, enableNetwork } from 'firebase/firestore';
+import { enableIndexedDbPersistence } from 'firebase/firestore';
 
 // src/utils/firestoreHelpers.ts
 
@@ -33,15 +33,6 @@ enableIndexedDbPersistence(firestore)
     })
     .catch((err) => {
         console.error("Failed to enable offline persistence: ", err);
-    });
-
-// Re-enable network
-enableNetwork(firestore)
-    .then(() => {
-        console.log("Network re-enabled.");
-    })
-    .catch((err) => {
-        console.error("Failed to re-enable network: ", err);
     });
 
 // Function to fetch the user's favorites from Firestore

@@ -52,8 +52,14 @@ export type Recipe = {
     /** One per line. Only on recipes that arrived with their full details. */
     ingredients?: string;
     instructions?: string;
-    /** The site a Spoonacular recipe came from. */
+    /** The site a recipe came from, and its page there. */
     credit?: string;
+    creditUrl?: string;
+    /** Only on recipes from CookMate's own file: the kind of food, where it's from, and links. */
+    category?: string;
+    area?: string;
+    videoUrl?: string;
+    originalUrl?: string;
 };
 
 /** A recipe with the name of the person who shared it. */

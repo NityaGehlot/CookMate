@@ -34,7 +34,7 @@ export default function UploadRecipeScreen() {
     ].filter(Boolean);
     if (missing.length) {
       const list = missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0];
-      showDialog({ title: 'Almost ready to share', message: `Your recipe still needs ${list}.` });
+      showDialog({ title: 'Almost ready to upload', message: `Your recipe still needs ${list}.` });
       return;
     }
 
@@ -51,11 +51,11 @@ export default function UploadRecipeScreen() {
         createdAt: new Date(),
         likes: 0,
       });
-      showToast('Recipe shared');
+      showToast('Recipe uploaded');
       navigation.navigate('Main', { screen: 'Profile' });
     } catch (error) {
       console.error('Sharing a recipe failed:', error);
-      showDialog({ title: "Couldn't share your recipe", message: 'Nothing was lost. Check your connection and try again.' });
+      showDialog({ title: "Couldn't upload your recipe", message: 'Nothing was lost. Check your connection and try again.' });
     } finally {
       setBusy(false);
     }
@@ -63,7 +63,7 @@ export default function UploadRecipeScreen() {
 
   return (
     <View style={screen}>
-      <Header title="Share a recipe" back full />
+      <Header title="Upload a recipe" back full />
       <ScrollView contentContainerStyle={[fullPage, wide && { flexDirection: 'row', gap: 48 }, { paddingBottom: 48 }]} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"
@@ -96,7 +96,7 @@ export default function UploadRecipeScreen() {
         </View>
         <Field label="Ingredients, one per line" value={ingredients} onChangeText={setIngredients} placeholder={'2 cups red lentils\n1 onion, diced'} multiline />
         <Field label="Steps, one per line" value={instructions} onChangeText={setInstructions} placeholder={'Rinse the lentils.\nSoften the onion in oil.'} multiline />
-        <Button label="Share recipe" busy={busy} onPress={share} />
+        <Button label="Upload recipe" busy={busy} onPress={share} />
         </View>
       </ScrollView>
     </View>

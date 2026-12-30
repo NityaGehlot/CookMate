@@ -14,14 +14,14 @@ type LikesContextType = {
   toggleLike: (recipe: Likeable) => Promise<void>;
   /** Uses the counts that came with freshly loaded recipes. */
   setCounts: (recipes: Likeable[]) => void;
-  /** Looks up how many people like a Spoonacular recipe. */
+  /** Looks up how many people like a recipe that nobody here shared. */
   loadCount: (recipe: Likeable) => void;
 };
 
 const LikesContext = createContext<LikesContextType>({} as LikesContextType);
 export const useLikes = () => useContext(LikesContext);
 
-/** Shared recipes carry their own count. Spoonacular ones keep it in `recipes`. */
+/** Shared recipes carry their own count. The rest keep it in `recipes`. */
 const counterOf = ({ id, uploaderId }: Likeable) =>
   uploaderId ? doc(firestore, 'users', uploaderId, 'uploadedRecipes', String(id)) : doc(firestore, 'recipes', String(id));
 

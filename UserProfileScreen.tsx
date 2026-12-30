@@ -79,7 +79,7 @@ const UserProfileScreen = () => {
               counts={[
                 { label: 'following', value: person.following?.length ?? 0 },
                 { label: followers.length === 1 ? 'follower' : 'followers', value: followers.length },
-                { label: 'shared', value: uploads.length },
+                { label: 'uploads', value: uploads.length },
               ]}
             >
               {userId !== myId && (
@@ -100,14 +100,14 @@ const UserProfileScreen = () => {
             <Segments
               value={section}
               onChange={setSection}
-              options={[{ key: 'uploads', label: 'Shared' }, { key: 'favorites', label: 'Saved' }]}
+              options={[{ key: 'uploads', label: 'Uploads' }, { key: 'favorites', label: 'Saved' }]}
             />
             <View style={{ marginTop: 20 }}>
               <RecipeGrid recipes={list} />
               {list.length === 0 && (
                 <Notice
-                  title={section === 'uploads' ? 'Nothing shared yet' : 'Nothing saved yet'}
-                  message={section === 'uploads' ? `Recipes ${name} shares will show up here.` : `Recipes ${name} saves will show up here.`}
+                  title={section === 'uploads' ? 'Nothing uploaded yet' : 'Nothing saved yet'}
+                  message={section === 'uploads' ? `Recipes ${name} uploads will show up here.` : `Recipes ${name} saves will show up here.`}
                 />
               )}
               {list.length < 6 && <MoreToCook />}

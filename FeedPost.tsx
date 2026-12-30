@@ -47,7 +47,10 @@ const FeedPost = ({ recipe, width, height, beside, active, onComment, following,
     ]).start();
   };
 
-  const tags = [recipe.mealType, ...(Array.isArray(recipe.diets) ? recipe.diets : [])].filter(Boolean).slice(0, 3);
+  const tags = (recipe.category ? [recipe.category, recipe.area] : [recipe.mealType, ...(Array.isArray(recipe.diets) ? recipe.diets : [])])
+    .filter((tag): tag is string => Boolean(tag) && tag !== 'Miscellaneous')
+    .slice(0, 3);
+  const facts = recipe.favoriteTitle ? `Because you saved ${recipe.favoriteTitle}` : recipeFacts(recipe);
 
   const actions = (
     <View style={beside ? styles.beside : styles.onPost}>
@@ -74,7 +77,7 @@ const FeedPost = ({ recipe, width, height, beside, active, onComment, following,
         <View style={[StyleSheet.absoluteFill, styles.shade]} />
 
         <Pressable accessibilityLabel={`Photo of ${recipe.title}`} tabIndex={-1} onPress={tapPhoto}>
-          <Photo uri={recipe.image} title={recipe.title} style={{ width, height: photoHeight, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }} />
+          <Photo uri={recipe.image} title={recipe.title} size={width * 1.2} style={{ width, height: photoHeight, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }} />
           <View style={[styles.topShade, { pointerEvents: 'none' }]} />
           <Animated.View style={[styles.burst, { opacity: heart, transform: [{ scale: heart }], pointerEvents: 'none' }]}>
             <Ionicons name="heart" size={130} color={colors.coral} />
@@ -88,9 +91,7 @@ const FeedPost = ({ recipe, width, height, beside, active, onComment, following,
           <Pressable accessibilityRole="link" accessibilityLabel={recipe.title} onPress={() => open(recipe)}>
             <T v="h1" color={colors.white} numberOfLines={2} style={styles.title}>{recipe.title}</T>
           </Pressable>
-          <T v="meta" color={colors.white} numberOfLines={1}>
-            {recipe.favoriteTitle ? `Because you saved ${recipe.favoriteTitle}` : recipeFacts(recipe)}
-          </T>
+          {facts !== '' && <T v="meta" color={colors.white} numberOfLines={1}>{facts}</T>}
           {tags.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
               {tags.map((tag) => (

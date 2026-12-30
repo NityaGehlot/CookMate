@@ -4,27 +4,33 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Cooks from './Cooks';
 import SearchRecipe from './SearchRecipe';
-import { MoreToCook, RecipeGrid, useRecipeIdeas } from './RecipeGrid';
+import { MoreToCook, RecipeGrid } from './RecipeGrid';
 import { loadShared, Person } from './UserService';
-import { fetchRecipeApi } from './recipeApi';
 import { useLikes } from './LikesContext';
 import { Chip, fullPage, Loading, Notice, screen, T } from './ui';
 import { useContentWidth } from './theme';
-import { countFilters, Filters, loadCategory, noFilters, servingRanges, toRecipe } from './recipes';
+import { countFilters, Filters, getRecipeIdeas, loadCategory, noFilters, searchRecipes } from './recipes';
 import { CardRecipe, Recipe } from './types';
 
-/** The choices above the grid, and what each one asks Spoonacular for. */
-const categories: Record<string, { type?: string; diet?: string }> = {
+/** The choices above the grid, and which recipes each one shows. */
+const categories: Record<string, Partial<Pick<Recipe, 'category' | 'mealType'>>> = {
   All: {},
-  Breakfast: { type: 'breakfast' },
-  Mains: { type: 'main course' },
-  Soups: { type: 'soup' },
-  Salads: { type: 'salad' },
-  Snacks: { type: 'snack' },
-  Desserts: { type: 'dessert' },
-  Vegetarian: { diet: 'vegetarian' },
-  Vegan: { diet: 'vegan' },
+  Breakfast: { category: 'Breakfast' },
+  Chicken: { category: 'Chicken' },
+  Beef: { category: 'Beef' },
+  Pork: { category: 'Pork' },
+  Lamb: { category: 'Lamb' },
+  Seafood: { category: 'Seafood' },
+  Pasta: { category: 'Pasta' },
+  Vegetarian: { category: 'Vegetarian' },
+  Vegan: { category: 'Vegan' },
+  Soups: { mealType: 'soup' },
+  Salads: { mealType: 'salad' },
+  Sides: { category: 'Side' },
+  Starters: { category: 'Starter' },
+  Desserts: { category: 'Dessert' },
 };
+const pageOf = 36;
 
 /** Search, browse by kind, and see what everyone is sharing. */
 const ExploreScreen = () => {
@@ -32,7 +38,8 @@ const ExploreScreen = () => {
   const tag = useRoute().params as { search?: string; at?: number } | undefined;
   const { top } = useSafeAreaInsets();
   const { setCounts } = useLikes();
-  const ideas = useRecipeIdeas();
+  const [ideas, setIdeas] = useState<Recipe[]>([]);
+  const [shown, setShown] = useState(pageOf); // grows as you scroll
   const [shared, setShared] = useState<CardRecipe[] | null>(null);
   const [cooks, setCooks] = useState<Person[]>([]);
   const [sharedFailed, setSharedFailed] = useState(false);
@@ -61,11 +68,16 @@ const ExploreScreen = () => {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  useEffect(() => {
+    getRecipeIdeas(0, Infinity).then(setIdeas).catch((error) => console.error('Loading recipe ideas failed:', error));
+  }, []);
+
   /** Shows what a request finds, unless a newer one has started. */
   const show = async (request: Promise<Recipe[]>) => {
     const mine = ++latest.current;
     setFailed(false);
     setFound(null);
+    setShown(pageOf);
     try {
       const recipes = await request;
       if (mine === latest.current) setFound(recipes);
@@ -80,6 +92,7 @@ const ExploreScreen = () => {
     setText('');
     setFilters(noFilters);
     setMode(name === 'All' ? 'browse' : 'category');
+    setShown(pageOf);
     if (name === 'All') latest.current++;
     else show(loadCategory(categories[name]));
   };
@@ -90,21 +103,9 @@ const ExploreScreen = () => {
       chooseCategory('All');
       return;
     }
-    const [minServings, maxServings] = servingRanges[filters.servings] ?? [];
     setMode('search');
     setSearched(query);
-    show(
-      fetchRecipeApi('/recipes/complexSearch', {
-        query,
-        number: 24,
-        addRecipeInformation: true,
-        type: filters.mealType,
-        diet: filters.diet,
-        maxReadyInMinutes: filters.maxMinutes || undefined,
-        minServings,
-        maxServings,
-      }).then((data) => data.results.map(toRecipe))
-    );
+    show(searchRecipes(query, filters));
   };
 
   useEffect(() => {
@@ -124,9 +125,9 @@ const ExploreScreen = () => {
       {!sidePanel && <Cooks cooks={cooks} />}
       {sharedFailed ? <Notice title="Couldn't load recipes" message="Check your connection and try again." action="Try again" onPress={load} />
         : !shared ? <Loading />
-        : shared.length === 0 && <Notice title="Nothing shared yet" message="Be the first to share a recipe with everyone on CookMate." action="Share a recipe" onPress={() => navigation.navigate('UploadRecipeScreen')} />}
-      {/* Recipes from Spoonacular fill the page until people have shared plenty */}
-      {(shared || sharedFailed) && <RecipeGrid recipes={[...(shared ?? []), ...((shared?.length ?? 0) < 24 ? ideas : [])]} />}
+        : shared.length === 0 && <Notice title="Nothing uploaded yet" message="Be the first to upload a recipe for everyone on CookMate." action="Upload a recipe" onPress={() => navigation.navigate('UploadRecipeScreen')} />}
+      {/* CookMate's own recipes come after everything people have shared */}
+      {(shared || sharedFailed) && <RecipeGrid recipes={[...(shared ?? []), ...ideas].slice(0, shown)} />}
     </>
   );
 
@@ -135,7 +136,7 @@ const ExploreScreen = () => {
       {mode === 'search' && <T v="h2" style={{ marginBottom: 14 }}>{searched ? `Results for "${searched}"` : 'Results'}</T>}
       {failed ? <Notice title={mode === 'search' ? "Search didn't work" : `Couldn't load ${category.toLowerCase()}`} message="Recipes aren't available right now." action="Try again" onPress={() => (mode === 'search' ? search() : chooseCategory(category))} />
         : !found ? <Loading />
-        : found.length + matches.length ? <RecipeGrid recipes={[...matches, ...found]} />
+        : found.length + matches.length ? <RecipeGrid recipes={[...matches, ...found].slice(0, shown)} />
         : (
           <>
             <Notice title="No recipes found" message="Try a shorter name or fewer filters." action="Clear search" onPress={() => chooseCategory('All')} />
@@ -170,7 +171,16 @@ const ExploreScreen = () => {
           ))}
         </ScrollView>
       </View>
-      <ScrollView contentContainerStyle={[fullPage, { paddingTop: 4, paddingBottom: 40 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[fullPage, { paddingTop: 4, paddingBottom: 40 }]}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={100}
+        onScroll={({ nativeEvent: { contentOffset, layoutMeasurement, contentSize } }) => {
+          // Add more before reaching the end
+          const total = mode === 'browse' ? (shared?.length ?? 0) + ideas.length : matches.length + (found?.length ?? 0);
+          if (shown < total && contentOffset.y + layoutMeasurement.height * 2 > contentSize.height) setShown(shown + pageOf);
+        }}
+      >
         <View style={{ flexDirection: 'row', gap: 40 }}>
           <View style={{ flex: 1, minWidth: 0 }}>{mode === 'browse' ? browse : results}</View>
           {sidePanel && cooks.length > 0 && <View style={{ width: 300 }}><Cooks cooks={cooks} column /></View>}

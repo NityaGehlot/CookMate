@@ -13,14 +13,11 @@ import { colors, fonts, useContentWidth, useWide } from './theme';
 import { auth } from './firebase';
 import { useFavorites } from './FavoritesContext';
 import { useLikes } from './LikesContext';
-import { getRecipeIdeas, getSuggestions, loadCategory, recipeKey, toIngredients, toSteps } from './recipes';
+import { getRecipeIdeas, getSuggestions, recipeKey, toIngredients, toSteps } from './recipes';
 import { loadShared, Person, setFollowing } from './UserService';
 import { CardRecipe } from './types';
 
 type Tab = 'forYou' | 'following';
-
-/** What the feed moves on to when you reach the end. */
-const moreToLoad = ['main course', 'dessert', 'breakfast', 'soup', 'salad', 'snack'];
 
 /** Adds recipes after the ones already seen, alternating them with what was coming up. */
 const mixIn = (feed: CardRecipe[], incoming: CardRecipe[], seen: number) => {
@@ -35,7 +32,7 @@ const mixIn = (feed: CardRecipe[], incoming: CardRecipe[], seen: number) => {
   return [...feed.slice(0, seen), ...mixed];
 };
 
-/** The feed: one recipe at a time, from cooks on CookMate and from Spoonacular. */
+/** The feed: one recipe at a time, from cooks on CookMate and from its own recipe file. */
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const focused = useIsFocused();
@@ -54,7 +51,7 @@ const HomeScreen = () => {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const list = useRef<ScrollView>(null);
   const seen = useRef(0); // how many For You posts must stay where they are
-  const nextMore = useRef(0);
+  const nextIdea = useRef(24); // how far through CookMate's own recipes the feed is
   const suggestedOnce = useRef(false);
 
   const computer = useWide();
@@ -98,8 +95,9 @@ const HomeScreen = () => {
   useEffect(() => {
     if (tab !== 'forYou') return;
     seen.current = active;
-    if (loading || !forYou.length || active < forYou.length - 4 || nextMore.current >= moreToLoad.length) return;
-    loadCategory({ type: moreToLoad[nextMore.current++] })
+    if (loading || !forYou.length || active < forYou.length - 4) return;
+    nextIdea.current += 24;
+    getRecipeIdeas(nextIdea.current - 24)
       .then((found) => setForYou((prev) => mixIn(prev, found, prev.length)))
       .catch((error) => console.error('Loading more recipes failed:', error));
   }, [active, tab, forYou.length, loading]);
@@ -180,7 +178,7 @@ const HomeScreen = () => {
               <View style={styles.emptyCard}>
                 {tab === 'following' ? (
                   <>
-                    <Notice title="Nothing here yet" message="Follow some cooks, and the recipes they share show up here." action="Find people" onPress={() => navigation.navigate('SearchUserScreen')} />
+                    <Notice title="Nothing here yet" message="Follow some cooks, and the recipes they upload show up here." action="Find people" onPress={() => navigation.navigate('SearchUserScreen')} />
                     <Cooks cooks={cooks.slice(0, 5)} column onChange={(id, on) => setFollowed((prev) => (on ? [...prev, id] : prev.filter((other) => other !== id)))} />
                   </>
                 ) : <Notice title="Couldn't load your feed" message="Recipes aren't available right now. Try again in a minute." action="Try again" onPress={load} />}

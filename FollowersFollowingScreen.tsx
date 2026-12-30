@@ -44,7 +44,7 @@ const FollowersFollowingScreen = () => {
         onOpen={({ uid }) => navigation.navigate('UserProfile', { userId: uid })}
         empty={
           section === 'followers'
-            ? <Notice title="No followers yet" message="Share a recipe so people can find you." action="Share a recipe" onPress={() => navigation.navigate('UploadRecipeScreen')} />
+            ? <Notice title="No followers yet" message="Upload a recipe so people can find you." action="Upload a recipe" onPress={() => navigation.navigate('UploadRecipeScreen')} />
             : <Notice title="Not following anyone yet" message="Follow people to see what they cook and save." action="Find people" onPress={() => navigation.navigate('SearchUserScreen')} />
         }
       />

@@ -52,7 +52,7 @@ export const NavigationBar = ({ state, navigation }: BottomTabBarProps) => {
         {tabs.slice(0, 2)}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Share a recipe"
+          accessibilityLabel="Upload a recipe"
           onPress={() => navigation.navigate('UploadRecipeScreen')}
           style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
         >

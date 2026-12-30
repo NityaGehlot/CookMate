@@ -58,7 +58,7 @@ const pageTitles: Record<string, string> = {
   RecipeDetail: 'Recipe',
   Favorite: 'Saved recipes',
   History: 'History',
-  UploadRecipeScreen: 'Share a recipe',
+  UploadRecipeScreen: 'Upload a recipe',
   MessagesScreen: 'Messages',
 };
 

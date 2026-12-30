@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { collection, deleteDoc, doc, getDoc, getDocs } from 'firebase/firestore';
@@ -18,6 +18,9 @@ import { MoreToCook } from './RecipeGrid';
 import Tablecloth from './Tablecloth';
 import { setFollowing } from './UserService';
 import { colors, useContentWidth, useWide } from './theme';
+import { getLibraryRecipe } from './library';
+import { isLibraryId } from './recipeIds';
+import { toStored } from './stored';
 import { toIngredients, toRecipe, toSteps } from './recipes';
 import { CardRecipe, RootStackParamList } from './types';
 
@@ -63,11 +66,17 @@ const RecipeDetailScreen = () => {
         getDocs(collection(firestore, 'users', recipeOwnerId, 'uploadedRecipes'))
           .then((shared) => setOthers(shared.docs.map((other) => ({ ...(other.data() as CardRecipe), id: other.id, uploaderId: recipeOwnerId, uploaderUsername: name }))))
           .catch((error) => console.error("Loading a cook's other recipes failed:", error));
+      } else if (isLibraryId(id)) {
+        const found = await getLibraryRecipe(id);
+        if (!found) throw new Error('Recipe not in our file');
+        setRecipe(found);
+        loadCount({ id });
+        addToHistory(toStored(found));
       } else {
         const data = await fetchRecipeApi(`/recipes/${id}/information`);
         setRecipe(data);
         loadCount({ id });
-        addToHistory(toRecipe(data));
+        addToHistory(toStored(toRecipe(data)));
       }
     } catch (error) {
       console.error('Loading a recipe failed:', error);
@@ -94,11 +103,7 @@ const RecipeDetailScreen = () => {
 
   const ingredients = toIngredients(recipe);
   const steps = toSteps(recipe);
-  const summary = {
-    ...toRecipe({ ...recipe, id }),
-    isUploaded,
-    uploaderId: recipeOwnerId,
-  };
+  const summary: CardRecipe = isLibraryId(id) ? recipe : { ...toRecipe({ ...recipe, id }), isUploaded, uploaderId: recipeOwnerId };
 
   const confirmDelete = () =>
     showDialog({
@@ -140,6 +145,8 @@ const RecipeDetailScreen = () => {
   const facts = ([
     ['time-outline', minutes > 0 && `${minutes} min`],
     ['people-outline', servings > 0 && `Serves ${servings}`],
+    ['restaurant-outline', recipe.category !== 'Miscellaneous' && recipe.category],
+    ['earth-outline', recipe.area],
     ['star-outline', score > 0 && `${score} out of 100`],
   ] as const).filter(([, text]) => text);
 
@@ -169,11 +176,16 @@ const RecipeDetailScreen = () => {
             style={[styles.cook, { marginTop: 0, flexShrink: 1 }]}
           >
             <Avatar uid={recipeOwnerId} name={isMine ? 'You' : ownerName} size={44} />
-            <T v="strong" color={colors.white} style={{ flexShrink: 1 }}>Shared by {isMine ? 'you' : ownerName || 'a CookMate cook'}</T>
+            <T v="strong" color={colors.white} style={{ flexShrink: 1 }}>Uploaded by {isMine ? 'you' : ownerName || 'a CookMate cook'}</T>
           </Pressable>
           {!isMine && !following && <Button label="Follow" kind="onColor" onPress={follow} style={{ minHeight: 44 }} />}
         </View>
-      ) : !!recipe.sourceName && <T v="strong" color={colors.white} style={{ marginTop: 10 }}>From {recipe.sourceName}</T>}
+      ) : !!summary.credit && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, marginTop: 6 }}>
+          <WebLink label={`From ${summary.credit}`} url={summary.creditUrl} />
+          {summary.originalUrl && <WebLink label="Original recipe" url={summary.originalUrl} />}
+        </View>
+      )}
       {recommendedReason && favoriteTitle && (
         <T color={colors.white} style={{ marginTop: 10 }}>Suggested because you saved {favoriteTitle}.</T>
       )}
@@ -188,6 +200,7 @@ const RecipeDetailScreen = () => {
         </View>
       )}
       <PostActions recipe={summary} comments={comments?.length} onComment={writeComment} layout="row" onPhoto />
+      {summary.videoUrl && <Button label="Watch video" icon="logo-youtube" kind="onColor" onPress={() => Linking.openURL(summary.videoUrl!)} style={{ marginTop: 22, alignSelf: 'flex-start' }} />}
     </View>
   );
 
@@ -243,6 +256,13 @@ const RecipeDetailScreen = () => {
     </View>
   );
 };
+
+/** Opens another site, or is plain text if we don't have its address. */
+const WebLink = ({ label, url }: { label: string; url?: string }) => (
+  <Pressable accessibilityRole="link" disabled={!url} onPress={() => Linking.openURL(url!)} style={{ minHeight: 40, justifyContent: 'center' }}>
+    <T v="strong" color={colors.white} style={url && { textDecorationLine: 'underline' }}>{label}</T>
+  </Pressable>
+);
 
 const styles = StyleSheet.create({
   back: { position: 'absolute', left: 20, borderRadius: 22, boxShadow: '0 2px 10px rgba(52, 20, 58, 0.3)' },

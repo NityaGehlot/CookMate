@@ -1,6 +1,7 @@
 # CookMate's backend
 
-The app gets recipes through a small server in `backend/`. The server holds the Spoonacular key,
+CookMate's own recipes are in `data/recipes.json` and need no server. When a search finds few of them, the
+app gets more through a small server in `backend/`. The server holds the Spoonacular key,
 so the key is never in this repository or in the app. It only answers people signed in to
 CookMate, allows each of them 100 recipe requests a day, and reuses searches and recipe details
 for an hour to save quota.
