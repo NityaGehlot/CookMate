@@ -6,6 +6,7 @@ import { auth, firestore } from './firebase';
 import { useFavorites } from './FavoritesContext';
 import { useHistory } from './HistoryContext';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
+import { useBlocked } from './blocks';
 import { showDialog, showToast } from './Dialog';
 import { choosePhoto, toProfilePicture } from './photo';
 import { rememberPicture, usePicture } from './pictures';
@@ -26,6 +27,7 @@ const ProfileScreen = () => {
   const [failed, setFailed] = useState(false);
   const wide = useWide();
   const [savingPicture, setSavingPicture] = useState(false);
+  const blocked = useBlocked();
   const user = auth.currentUser;
   const picture = usePicture(user?.uid);
 
@@ -110,6 +112,7 @@ const ProfileScreen = () => {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
             <Button label={picture ? 'Change photo' : 'Add a profile photo'} kind="quiet" busy={savingPicture} onPress={changePicture} style={{ minHeight: 44 }} />
             {picture && !savingPicture && <Button label="Remove photo" kind="quiet" onPress={() => savePicture('')} style={{ minHeight: 44 }} />}
+            {blocked.size > 0 && <Button label="Blocked people" kind="quiet" onPress={() => navigation.navigate('BlockedScreen')} style={{ minHeight: 44 }} />}
           </View>
         </ProfileTop>
         <Segments

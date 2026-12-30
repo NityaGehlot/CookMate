@@ -34,6 +34,8 @@ import UploadRecipeScreen from './UploadRecipeScreen';
 import SearchUserScreen from './SearchUserScreen';
 import UserProfileScreen from './UserProfileScreen';
 import FollowersFollowingScreen from './FollowersFollowingScreen';
+import BlockedScreen from './BlockedScreen';
+import { SafetyHost } from './Safety';
 import MessagesScreen from './MessagesScreen';
 import MessageScreen from './MessageScreen';
 
@@ -59,6 +61,7 @@ const pageTitles: Record<string, string> = {
   History: 'History',
   UploadRecipeScreen: 'Upload a recipe',
   MessagesScreen: 'Messages',
+  BlockedScreen: 'Blocked people',
 };
 
 export default function App() {
@@ -141,6 +144,7 @@ export default function App() {
                           <Stack.Screen name="SearchUserScreen" component={SearchUserScreen} />
                           <Stack.Screen name="UserProfile" component={UserProfileScreen} />
                           <Stack.Screen name="FollowersFollowingScreen" component={FollowersFollowingScreen} />
+                          <Stack.Screen name="BlockedScreen" component={BlockedScreen} />
                           <Stack.Screen name="MessagesScreen" component={MessagesScreen} />
                           <Stack.Screen name="MessageScreen" component={MessageScreen} />
                         </>
@@ -149,6 +153,7 @@ export default function App() {
                   </View>
                 </View>
               </NavigationContainer>
+              <SafetyHost />
               <DialogHost />
             </LikesProvider>
           </HistoryProvider>

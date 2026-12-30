@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { auth } from './firebase';
+import { showSafety } from './Safety';
 import ShareSheet from './ShareSheet';
 import { T } from './ui';
 import { colors, fonts } from './theme';
 import { useLikes } from './LikesContext';
 import { useRecipeActions } from './recipes';
-import { Recipe } from './types';
+import { CardRecipe } from './types';
 
 type Props = {
-  recipe: Recipe;
+  recipe: CardRecipe;
   comments?: number;
   onComment: () => void;
   /** 'side' runs down the edge of a feed post, 'row' sits under a recipe's name. */
@@ -20,20 +22,25 @@ type Props = {
 
 const short = (count: number) => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0)}K`);
 
-/** Like, comment, save and share. */
+/** Like, comment, save and share, plus reporting or blocking on other people's recipes. */
 const PostActions = ({ recipe, comments = 0, onComment, layout, onPhoto }: Props) => {
   const { isLiked, likeCount, toggleLike } = useLikes();
   const { toggleSaved, isFavorite } = useRecipeActions();
   const [sharing, setSharing] = useState(false);
+  const { uploaderId } = recipe;
   const liked = isLiked(recipe);
   const saved = isFavorite(recipe.id);
   const likes = likeCount(recipe);
 
-  const actions = [
+  const actions: { icon: string; label: string; text: string; on?: boolean; tint?: string; onPress: () => void }[] = [
     { icon: liked ? 'heart' : 'heart-outline', label: liked ? 'Unlike' : 'Like', text: likes ? short(likes) : 'Like', on: liked, tint: colors.coral, onPress: () => toggleLike(recipe) },
     { icon: 'chatbubble-ellipses-outline', label: 'Comments', text: comments ? short(comments) : 'Comment', onPress: onComment },
     { icon: saved ? 'bookmark' : 'bookmark-outline', label: saved ? 'Remove from saved' : 'Save recipe', text: saved ? 'Saved' : 'Save', on: saved, tint: '#FFC94A', onPress: () => toggleSaved(recipe) },
     { icon: 'arrow-redo-outline', label: 'Share', text: 'Share', onPress: () => setSharing(true) },
+    ...(uploaderId && uploaderId !== auth.currentUser?.uid ? [{
+      icon: 'ellipsis-horizontal', label: 'Report or block', text: 'More',
+      onPress: () => showSafety({ kind: 'recipe', id: String(recipe.id), text: recipe.title, ownerId: uploaderId, ownerName: recipe.uploaderUsername || 'this cook' }),
+    }] : []),
   ];
 
   return (
@@ -60,7 +67,7 @@ const PostActions = ({ recipe, comments = 0, onComment, layout, onPhoto }: Props
 
 const styles = StyleSheet.create({
   side: { gap: 14, alignItems: 'center' },
-  row: { flexDirection: 'row', gap: 18, marginTop: 18 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 12, marginTop: 18 },
   action: { alignItems: 'center', gap: 3, minWidth: 54 },
   circle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   count: { fontFamily: fonts.strong, fontSize: 13, lineHeight: 17 },

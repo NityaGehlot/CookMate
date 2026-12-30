@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Avatar, Button, T } from './ui';
+import { useBlocked } from './blocks';
 import { showDialog } from './Dialog';
 import { colors } from './theme';
 import { followerText, Person, setFollowing } from './UserService';
@@ -23,7 +24,9 @@ const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean;
     }
   };
 
-  const list = cooks.map((cook) => {
+  const blocked = useBlocked();
+  const shown = cooks.filter(({ uid }) => !blocked.has(uid));
+  const list = shown.map((cook) => {
     const on = followed.includes(cook.uid);
     return (
       <View
@@ -56,7 +59,7 @@ const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean;
     );
   });
 
-  if (!cooks.length) return null;
+  if (!shown.length) return null;
   return (
     <View style={{ marginBottom: 26 }}>
       <T v="h2" style={{ marginBottom: 10 }}>Cooks to follow</T>

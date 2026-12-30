@@ -14,6 +14,14 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    // People you block can't see your recipes, follow you or message you
+    function blocked(byUser, otherId) {
+      return exists(/databases/$(database)/documents/users/$(byUser)/blocked/$(otherId));
+    }
+    function canSee(userId) {
+      return signedIn() && (request.auth.uid == userId || !blocked(userId, request.auth.uid));
+    }
+
     // A like count may only move by one, together with your own like being added or removed
     function toggledLike(recipeId, before) {
       let like = /databases/$(database)/documents/users/$(request.auth.uid)/likes/$(recipeId);
@@ -23,31 +31,46 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Following someone adds you to their followers, and nobody else
+      function added(list) {
+        return request.resource.data.get(list, []).toSet().difference(resource.data.get(list, []).toSet());
+      }
+      function removed(list) {
+        return resource.data.get(list, []).toSet().difference(request.resource.data.get(list, []).toSet());
+      }
+      // On someone else's profile you can only add or remove yourself as a follower,
+      // or stop them following you, which blocking does
       function onlyMyFollow() {
-        let before = resource.data.get('followers', []).toSet();
-        let after = request.resource.data.get('followers', []).toSet();
-        return changed().hasOnly(['followers'])
-          && after.difference(before).hasOnly([request.auth.uid])
-          && before.difference(after).hasOnly([request.auth.uid]);
+        return changed().hasOnly(['followers', 'following'])
+          && added('followers').hasOnly([request.auth.uid])
+          && removed('followers').hasOnly([request.auth.uid])
+          && added('following').size() == 0
+          && removed('following').hasOnly([request.auth.uid])
+          && (added('followers').size() == 0 || !blocked(userId, request.auth.uid));
       }
 
       allow read: if signedIn();
       allow create: if isMe(userId) && request.resource.data.get('followers', []) == [];
-      allow update: if (isMe(userId) && !changed().hasAny(['followers']))
+      allow update: if (isMe(userId) && added('followers').size() == 0)
         || (signedIn() && !isMe(userId) && onlyMyFollow());
 
+      // Only you can see who you've blocked
+      match /blocked/{otherId} {
+        allow read, delete: if isMe(userId);
+        allow create, update: if isMe(userId) && otherId != userId
+          && request.resource.data.keys().hasOnly(['username', 'createdAt']);
+      }
+
       match /uploadedRecipes/{recipeId} {
-        allow read: if signedIn();
+        allow read: if canSee(userId);
         allow create: if isMe(userId) && request.resource.data.get('likes', 0) == 0;
         allow delete: if isMe(userId);
         allow update: if (isMe(userId) && !changed().hasAny(['likes']))
-          || (signedIn() && changed().hasOnly(['likes']) && toggledLike(recipeId, resource.data.get('likes', 0)));
+          || (canSee(userId) && changed().hasOnly(['likes']) && toggledLike(recipeId, resource.data.get('likes', 0)));
       }
 
       // Saved recipes show on your profile, but only you can change them
       match /favorites/{recipeId} {
-        allow read: if signedIn();
+        allow read: if canSee(userId);
         allow write: if isMe(userId);
       }
 
@@ -65,7 +88,7 @@ service cloud.firestore {
       }
     }
 
-    // How many people like each Spoonacular recipe
+    // How many people like each recipe that nobody here uploaded
     match /recipes/{recipeId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.keys().hasOnly(['likes']) && toggledLike(recipeId, 0);
@@ -98,7 +121,38 @@ service cloud.firestore {
       allow create: if inChat()
         && request.resource.data.senderId == request.auth.uid
         && request.resource.data.receiverId in chatId.split('_')
+        && request.resource.data.receiverId != request.auth.uid
+        && !blocked(request.resource.data.receiverId, request.auth.uid)
+        && !blocked(request.auth.uid, request.resource.data.receiverId)
         && request.resource.data.text is string;
+    }
+
+    // Reports can be sent but not read in the app. Read them in the Firebase console,
+    // under Firestore Database > Data > reports.
+    match /reports/{reportId} {
+      function report() {
+        return request.resource.data;
+      }
+      // What's reported has to exist, belong to that person and say what the report says
+      function isReal() {
+        return (report().kind == 'recipe'
+            && get(/databases/$(database)/documents/users/$(report().ownerId)/uploadedRecipes/$(report().targetId)).data.title == report().text)
+          || (report().kind == 'comment'
+            && get(/databases/$(database)/documents/recipes/$(report().recipeId)/comments/$(report().targetId)).data.authorId == report().ownerId
+            && get(/databases/$(database)/documents/recipes/$(report().recipeId)/comments/$(report().targetId)).data.text == report().text)
+          || (report().kind == 'person' && report().targetId == report().ownerId
+            && get(/databases/$(database)/documents/users/$(report().ownerId)).data.username == report().text);
+      }
+
+      allow create, update: if signedIn()
+        && report().keys().hasOnly(['kind', 'targetId', 'recipeId', 'text', 'ownerId', 'reason', 'details', 'reporterId', 'createdAt'])
+        && report().reporterId == request.auth.uid
+        && reportId == request.auth.uid + '_' + report().kind + '_' + report().targetId
+        && report().ownerId != request.auth.uid
+        && report().reason is string && report().reason.size() > 0 && report().reason.size() <= 60
+        && report().details is string && report().details.size() <= 500
+        && report().createdAt == request.time
+        && isReal();
     }
 
     // Everything else is closed

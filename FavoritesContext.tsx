@@ -46,7 +46,7 @@ export const FavoritesProvider = ({ children }: { children: React.ReactNode }) =
     const favRef = collection(firestore, 'users', userId, 'favorites');
     const unsubscribeSnapshot = onSnapshot(favRef, (snapshot) => {
       deleteRemoved(snapshot);
-      const updatedFavorites = withoutRemoved(snapshot).map((docSnap) => docSnap.data() as Recipe);
+      const updatedFavorites = withoutRemoved(snapshot.docs).map((docSnap) => docSnap.data() as Recipe);
       setFavorites(updatedFavorites); // This triggers a re-render in any screen using FavoritesContext
     });
 

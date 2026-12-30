@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Cooks from './Cooks';
 import SearchRecipe from './SearchRecipe';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
+import { useBlocked } from './blocks';
 import { loadShared, Person } from './UserService';
 import { useLikes } from './LikesContext';
 import { Chip, fullPage, Loading, Notice, screen, T } from './ui';
@@ -115,9 +116,10 @@ const ExploreScreen = () => {
     search(tag.search);
   }, [tag?.at]);
 
+  const blocked = useBlocked();
   // CookMate's own cooks come first in a search too
   const matches = mode === 'search'
-    ? (shared ?? []).filter((recipe) => `${recipe.title} ${recipe.uploaderUsername}`.toLowerCase().includes(searched.toLowerCase()) && matchesFilters(recipe, filters))
+    ? (shared ?? []).filter((recipe) => !blocked.has(recipe.uploaderId!) && `${recipe.title} ${recipe.uploaderUsername}`.toLowerCase().includes(searched.toLowerCase()) && matchesFilters(recipe, filters))
     : [];
 
   const browse = (

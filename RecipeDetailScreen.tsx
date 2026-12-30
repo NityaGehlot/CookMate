@@ -5,9 +5,11 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { collection, deleteDoc, doc, getDoc, getDocs } from 'firebase/firestore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth, firestore } from './firebase';
+import { useBlocked } from './blocks';
+import { unblock } from './BlockedScreen';
 import { useHistory } from './HistoryContext';
 import { showDialog, showToast } from './Dialog';
-import { Avatar, Button, fullPage, IconButton, Loading, Notice, page, Plate, screen, T } from './ui';
+import { Avatar, Button, fullPage, Header, IconButton, Loading, Notice, page, Plate, screen, T } from './ui';
 import Comments, { CommentSheet, useComments } from './Comments';
 import Ingredients from './Ingredients';
 import Steps from './Steps';
@@ -78,10 +80,21 @@ const RecipeDetailScreen = () => {
     }
   };
 
+  const blocked = useBlocked();
   const removed = isRemovedId(id); // someone followed an old link
   useEffect(() => { if (!removed) load(); }, [id]);
 
   const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'));
+
+  if (recipeOwnerId && blocked.has(recipeOwnerId)) {
+    const name = blocked.get(recipeOwnerId)!;
+    return (
+      <View style={screen}>
+        <Header title="Recipe" back />
+        <View style={page}><Notice title={`You blocked ${name}`} message="Unblock them to see their recipes." action="Unblock" onPress={() => unblock(recipeOwnerId, name)} /></View>
+      </View>
+    );
+  }
 
   if (!recipe) {
     return (
@@ -100,7 +113,7 @@ const RecipeDetailScreen = () => {
 
   const ingredients = toIngredients(recipe);
   const steps = toSteps(recipe);
-  const summary: CardRecipe = isLibraryId(id) ? recipe : { ...toRecipe({ ...recipe, id }), isUploaded, uploaderId: recipeOwnerId };
+  const summary: CardRecipe = isLibraryId(id) ? recipe : { ...toRecipe({ ...recipe, id }), isUploaded, uploaderId: recipeOwnerId, uploaderUsername: ownerName };
 
   const confirmDelete = () =>
     showDialog({

@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth, firestore } from './firebase';
 import { Avatar, Field, IconButton, Loading, Notice, T } from './ui';
 import { colors } from './theme';
+import { useBlocked } from './blocks';
+import { showSafety } from './Safety';
 import { getPeople } from './UserService';
 
 type Comment = { id: string; text: string; authorId: string; createdAt: Date };
@@ -34,21 +36,23 @@ export const useComments = (recipeId: string | number) => {
     );
   }, [recipeId]);
 
-  return { comments, failed };
+  const blocked = useBlocked();
+  return { comments: comments && comments.filter(({ authorId }) => !blocked.has(authorId)), failed };
 };
 
 /** How many comments a recipe has. Leave out the recipe to skip looking. */
 export const useCommentCount = (recipeId?: string | number) => {
-  const [count, setCount] = useState(0);
+  const blocked = useBlocked();
+  const [authors, setAuthors] = useState<string[]>([]);
   useEffect(() => {
     if (recipeId === undefined) return;
     return onSnapshot(
       query(commentsOf(recipeId), orderBy('createdAt', 'desc'), limit(100)),
-      (snapshot) => setCount(snapshot.size),
+      (snapshot) => setAuthors(snapshot.docs.map((comment) => comment.data().authorId)),
       () => {} // The comments panel says so if they can't load
     );
   }, [recipeId]);
-  return count;
+  return authors.filter((author) => !blocked.has(author)).length;
 };
 
 const timeAgo = (date: Date) => {
@@ -149,6 +153,15 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded, write
                   </View>
                 )}
               </View>
+              {item.authorId !== myId && name !== '' && (
+                <IconButton
+                  icon="ellipsis-horizontal" label={`More about ${name}'s comment`} color={colors.mute}
+                  onPress={() => {
+                    if (!embedded) onClose();
+                    showSafety({ kind: 'comment', id: item.id, recipeId: String(recipeId), text: item.text, ownerId: item.authorId, ownerName: name });
+                  }}
+                />
+              )}
               {(isMine || item.authorId === myId) && deleting !== item.id && (
                 <IconButton icon="trash-outline" label="Delete" color={colors.mute} onPress={() => setDeleting(item.id)} />
               )}

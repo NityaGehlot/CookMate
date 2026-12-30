@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
+import { useBlocked } from './blocks';
+import { unblock } from './BlockedScreen';
+import { showSafety } from './Safety';
 import { showDialog } from './Dialog';
-import { setFollowing } from './UserService';
+import { getTheirRecipes, setFollowing } from './UserService';
 import { rememberPicture } from './pictures';
 import { ProfileTop } from './ProfileParts';
-import { Button, fullPage, Header, Loading, Notice, screen, Segments } from './ui';
+import { Button, fullPage, Header, IconButton, Loading, Notice, screen, Segments } from './ui';
 import { withoutRemoved } from './stored';
 import { Recipe } from './types';
 
@@ -29,12 +32,12 @@ const UserProfileScreen = () => {
     try {
       const [profile, shared, saved] = await Promise.all([
         getDoc(doc(firestore, 'users', userId)),
-        getDocs(collection(firestore, 'users', userId, 'uploadedRecipes')),
-        getDocs(collection(firestore, 'users', userId, 'favorites')),
+        getTheirRecipes(userId, 'uploadedRecipes'),
+        getTheirRecipes(userId, 'favorites'),
       ]);
       const data = profile.data();
       setFollowsMe((data?.following ?? []).includes(myId));
-      setUploads(shared.docs.map((r) => ({ ...(r.data() as Recipe), id: r.id, uploaderId: userId })));
+      setUploads(shared.map((r) => ({ ...(r.data() as Recipe), id: r.id, uploaderId: userId })));
       setFavorites(withoutRemoved(saved).map((r) => ({ ...(r.data() as Recipe), id: r.id })));
       rememberPicture(userId, data);
       setPerson(data ?? {});
@@ -44,7 +47,9 @@ const UserProfileScreen = () => {
     }
   };
 
-  useEffect(() => { load(); }, [userId]);
+  // Blocking and unblocking change who follows who
+  const isBlocked = useBlocked().has(userId);
+  useEffect(() => { load(); }, [userId, isBlocked]);
 
   const followers: string[] = person?.followers ?? [];
   const isFollowing = followers.includes(myId);
@@ -69,10 +74,16 @@ const UserProfileScreen = () => {
 
   return (
     <View style={screen}>
-      <Header title={person ? name : 'Profile'} back full />
+      <Header
+        title={person ? name : 'Profile'} back full
+        right={person?.username && userId !== myId && !isBlocked && (
+          <IconButton icon="ellipsis-horizontal" label="Report or block" onPress={() => showSafety({ kind: 'person', id: userId, text: name, ownerId: userId, ownerName: name })} />
+        )}
+      />
       <ScrollView contentContainerStyle={[fullPage, { paddingBottom: 40 }]}>
         {failed ? <Notice title="Couldn't load this profile" message="Check your connection and try again." action="Try again" onPress={load} />
-          : !person ? <Loading /> : (
+          : !person ? <Loading />
+          : isBlocked ? <Notice title={`You blocked ${name}`} message="They can't follow you, message you or see your recipes." action="Unblock" onPress={() => unblock(userId, name)} /> : (
           <>
             <ProfileTop
               name={name}

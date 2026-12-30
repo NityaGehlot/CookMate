@@ -15,7 +15,7 @@ export const toStored = (recipe: Recipe): Recipe => ({
 });
 
 /** Leaves out recipes CookMate no longer has, which came from Spoonacular. */
-export const withoutRemoved = (saved: QuerySnapshot<DocumentData>) => saved.docs.filter((entry) => !isRemovedId(entry.id));
+export const withoutRemoved = <D extends { id: string }>(saved: D[]) => saved.filter((entry) => !isRemovedId(entry.id));
 
 let deleting: Promise<unknown> = Promise.resolve();
 

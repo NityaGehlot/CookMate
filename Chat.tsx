@@ -3,6 +3,8 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View }
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth, firestore } from './firebase';
+import { useBlocked } from './blocks';
+import { showSafety } from './Safety';
 import { showDialog } from './Dialog';
 import { Field, Header, IconButton, Loading, Notice, page, screen, T } from './ui';
 import { colors } from './theme';
@@ -14,6 +16,7 @@ type Message = { id: string; text: string; senderId: string; recipe?: SharedReci
 /** The messages between you and one friend. */
 const Chat = ({ userId, username, back }: { userId: string; username: string; back?: boolean }) => {
   const { open } = useRecipeActions();
+  const blocked = useBlocked().has(userId);
   const { bottom } = useSafeAreaInsets();
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -47,7 +50,10 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={screen}>
-      <Header title={username} back={back} />
+      <Header
+        title={username} back={back}
+        right={!blocked && <IconButton icon="ellipsis-horizontal" label="Report or block" onPress={() => showSafety({ kind: 'person', id: userId, text: username, ownerId: userId, ownerName: username })} />}
+      />
       <FlatList
         ref={list}
         data={messages ?? []}
@@ -81,7 +87,7 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
         }
       />
       <View style={[page, { paddingTop: 8, paddingBottom: bottom + 16 }]}>
-        <Field
+        {blocked ? <T color={colors.mute}>You blocked {username}, so you can't message each other.</T> : <Field
           placeholder={`Message ${username}`}
           value={text}
           onChangeText={setText}
@@ -89,7 +95,7 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
           submitBehavior="submit"
           returnKeyType="send"
           right={<IconButton icon="send" label="Send" color={colors.beet} onPress={send} />}
-        />
+        />}
       </View>
     </KeyboardAvoidingView>
   );

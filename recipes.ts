@@ -83,8 +83,9 @@ const findUploader = async (recipe: Recipe): Promise<string | undefined> => {
   if (recipe.uploaderId) return recipe.uploaderId;
   const users = await getDocs(collection(firestore, 'users'));
   for (const user of users.docs) {
-    const found = await getDoc(doc(firestore, 'users', user.id, 'uploadedRecipes', String(recipe.id)));
-    if (found.exists()) return user.id;
+    // People who blocked you don't let you look
+    const found = await getDoc(doc(firestore, 'users', user.id, 'uploadedRecipes', String(recipe.id))).catch(() => null);
+    if (found?.exists()) return user.id;
   }
 };
 

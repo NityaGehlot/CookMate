@@ -21,6 +21,7 @@ come back to it and started refining it: putting it on the web, fixing bugs, and
 - **Build a grocery list** from a recipe's ingredients, add your own items, check them off, and find
   a store nearby.
 - **Upload your own recipes** with a photo, and explore what other people have uploaded.
+- **Stay safe.** Report a recipe, comment or person, and block anyone you don't want to hear from.
 - **Connect with friends.** Add a profile picture, follow people, send recipes, and message anyone who follows you back.
 
 ## Built with

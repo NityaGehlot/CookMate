@@ -44,7 +44,7 @@ export const HistoryProvider = ({ children }: { children: React.ReactNode }) => 
     const historyRef = collection(firestore, 'users', uid, 'history');
     const snapshot = await getDocs(historyRef);
     deleteRemoved(snapshot);
-    const fetchedHistory = withoutRemoved(snapshot).map(doc => {
+    const fetchedHistory = withoutRemoved(snapshot.docs).map(doc => {
       const data = doc.data();
       return {
         id: doc.id,

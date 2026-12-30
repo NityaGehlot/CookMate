@@ -14,6 +14,7 @@ import { auth } from './firebase';
 import { useFavorites } from './FavoritesContext';
 import { useLikes } from './LikesContext';
 import { getRecipeIdeas, getSuggestions, recipeKey, toIngredients, toSteps } from './recipes';
+import { useBlocked } from './blocks';
 import { loadShared, Person, setFollowing } from './UserService';
 import { CardRecipe } from './types';
 
@@ -60,7 +61,11 @@ const HomeScreen = () => {
   const feedWidth = contentWidth - (sidePanel ? 384 : 0);
   const postWidth = computer ? Math.min((height - 32) * 0.62, feedWidth - 220, 600) : contentWidth;
 
-  const feed = tab === 'forYou' ? forYou : (shared ?? []).filter(({ uploaderId }) => followed.includes(uploaderId!));
+  const blocked = useBlocked();
+  const feed = (tab === 'forYou' ? forYou : (shared ?? []).filter(({ uploaderId }) => followed.includes(uploaderId!)))
+    .filter(({ uploaderId }) => !uploaderId || !blocked.has(uploaderId));
+  // Blocking someone can leave fewer posts than where you'd scrolled to
+  useEffect(() => { if (feed.length && active >= feed.length) setActive(feed.length - 1); }, [active, feed.length]);
   const recipe = feed[active] as CardRecipe | undefined;
 
   const add = useCallback((recipes: CardRecipe[]) => setForYou((prev) => mixIn(prev, recipes, prev.length ? seen.current + 1 : 0)), []);

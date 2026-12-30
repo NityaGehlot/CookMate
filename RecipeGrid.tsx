@@ -3,6 +3,7 @@ import { StyleProp, View, ViewStyle } from 'react-native';
 import RecipeCard from './RecipeCard';
 import { T } from './ui';
 import { useContentWidth } from './theme';
+import { useBlocked } from './blocks';
 import { getRecipeIdeas } from './recipes';
 import { CardRecipe, Recipe } from './types';
 
@@ -22,7 +23,9 @@ export const RecipeGrid = ({ recipes, rows, onRemove }: GridProps) => {
   const width = measured || guess;
   const columns = columnsFor(width);
   const gap = width < 560 ? 8 : 16;
-  const shown = rows ? recipes.slice(0, rows * columns) : recipes;
+  const blocked = useBlocked();
+  const allowed = recipes.filter(({ uploaderId }) => !uploaderId || !blocked.has(uploaderId));
+  const shown = rows ? allowed.slice(0, rows * columns) : allowed;
 
   return (
     <View

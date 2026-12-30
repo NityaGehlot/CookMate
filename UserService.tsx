@@ -1,4 +1,4 @@
-import { addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { addDoc, arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { rememberPicture } from './pictures';
 import { CardRecipe, User } from './types';
@@ -32,11 +32,14 @@ export const getCooks = (users: { id: string; data: () => any }[]): Person[] => 
 
 export const getAllCooks = async () => getCooks((await getDocs(collection(firestore, 'users'))).docs);
 
-export const setFollowing = async (otherId: string, follow: boolean) => {
+export const setFollowing = (otherId: string, follow: boolean) => {
   const myId = auth.currentUser!.uid;
   const change = follow ? arrayUnion : arrayRemove;
-  await updateDoc(doc(firestore, 'users', myId), { following: change(otherId) });
-  await updateDoc(doc(firestore, 'users', otherId), { followers: change(myId) });
+  // Both or neither, so nobody follows someone who doesn't have them as a follower
+  const batch = writeBatch(firestore);
+  batch.update(doc(firestore, 'users', myId), { following: change(otherId) });
+  batch.update(doc(firestore, 'users', otherId), { followers: change(myId) });
+  return batch.commit();
 };
 
 export const getPeople = async (ids: string[] = []): Promise<Person[]> => {
@@ -68,6 +71,16 @@ export const sendMessage = (otherId: string, text: string, recipe?: SharedRecipe
     ...(recipe ? { recipe } : {}),
   });
 
+/** Someone's own recipes or saved ones. Empty if they've blocked you. */
+export const getTheirRecipes = async (userId: string, list: 'uploadedRecipes' | 'favorites') => {
+  try {
+    return (await getDocs(collection(firestore, 'users', userId, list))).docs;
+  } catch (error: any) {
+    if (error.code === 'permission-denied') return [];
+    throw error;
+  }
+};
+
 const sharedAt = (recipe: any) => recipe.createdAt?.toMillis?.() ?? 0;
 
 /** Everything other people have shared, newest first, plus who you follow and who you could. */
@@ -77,8 +90,8 @@ export const loadShared = async (): Promise<{ recipes: CardRecipe[]; cooks: Pers
   others.forEach((user) => rememberPicture(user.id, user.data()));
   const perUser = await Promise.all(
     others.map(async (user) => {
-      const recipes = await getDocs(collection(firestore, 'users', user.id, 'uploadedRecipes'));
-      return recipes.docs.map((recipe) => ({
+      const recipes = await getTheirRecipes(user.id, 'uploadedRecipes');
+      return recipes.map((recipe) => ({
         ...(recipe.data() as CardRecipe),
         id: recipe.id,
         uploaderId: user.id,

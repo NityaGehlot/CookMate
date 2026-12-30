@@ -1,5 +1,6 @@
 import React from 'react';
 import { FlatList } from 'react-native';
+import { useBlocked } from './blocks';
 import { Loading, Notice, page, UserRow } from './ui';
 import { followerText, Person } from './UserService';
 
@@ -13,9 +14,11 @@ type Props = {
   empty: React.ReactElement | null;
 };
 
-const PeopleList = ({ people, failed, onRetry, onOpen, chosen, empty }: Props) => (
+const PeopleList = ({ people, failed, onRetry, onOpen, chosen, empty }: Props) => {
+  const blocked = useBlocked();
+  return (
   <FlatList
-    data={failed ? [] : people ?? []}
+    data={failed ? [] : (people ?? []).filter(({ uid }) => !blocked.has(uid))}
     keyExtractor={(person) => person.uid}
     keyboardShouldPersistTaps="handled"
     contentContainerStyle={[page, { paddingBottom: 40 }]}
@@ -25,6 +28,7 @@ const PeopleList = ({ people, failed, onRetry, onOpen, chosen, empty }: Props) =
         : !people ? <Loading /> : empty
     }
   />
-);
+  );
+};
 
 export default PeopleList;
