@@ -7,7 +7,7 @@ import { auth, firestore } from './firebase';
 import { choosePhoto, toRecipePhoto } from './photo';
 import { showDialog, showToast } from './Dialog';
 import { Button, Field, fullPage, Header, Photo, screen, T } from './ui';
-import { colors, useWide } from './theme';
+import { colors, useWide, radius } from './theme';
 
 const digits = (text: string) => text.replace(/[^0-9]/g, '');
 
@@ -74,12 +74,12 @@ export default function UploadRecipeScreen() {
           {photo ? (
             <>
               <Photo uri={photo} style={[styles.photo, { aspectRatio: wide ? 4 / 5 : 4 / 3 }]} />
-              <View style={styles.change}><T v="strong" color={colors.beet}>Change photo</T></View>
+              <View style={styles.change}><T v="strong" color={colors.wine}>Change photo</T></View>
             </>
           ) : (
             <View style={[styles.photo, styles.empty, { aspectRatio: wide ? 4 / 5 : 4 / 3 }]}>
-              <Ionicons name="camera" size={44} color={colors.beet} />
-              <T v="h2" color={colors.beet}>Add a photo</T>
+              <Ionicons name="camera" size={44} color={colors.wine} />
+              <T v="h2" color={colors.wine}>Add a photo</T>
               <T color={colors.mute} style={{ textAlign: 'center' }}>Show off the finished dish. JPG or PNG.</T>
             </View>
           )}
@@ -104,10 +104,10 @@ export default function UploadRecipeScreen() {
 }
 
 const styles = StyleSheet.create({
-  photo: { width: '100%', borderRadius: 24 },
+  photo: { width: '100%', borderRadius: radius },
   empty: {
     alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24,
-    borderWidth: 2, borderStyle: 'dashed', borderColor: colors.beet, backgroundColor: colors.petal,
+    borderWidth: 2, borderStyle: 'dashed', borderColor: colors.wine, backgroundColor: colors.ivory,
   },
-  change: { position: 'absolute', left: 16, top: 16, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.white },
+  change: { position: 'absolute', left: 16, top: 16, paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius, backgroundColor: colors.white },
 });

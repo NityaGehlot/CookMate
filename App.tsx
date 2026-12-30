@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import { useFonts } from 'expo-font';
-import { Gabarito_700Bold } from '@expo-google-fonts/gabarito/700Bold';
-import { Gabarito_800ExtraBold } from '@expo-google-fonts/gabarito/800ExtraBold';
-import { NunitoSans_500Medium } from '@expo-google-fonts/nunito-sans/500Medium';
-import { NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans/700Bold';
+import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
+import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { Ionicons } from '@expo/vector-icons';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { NavigationContainer, StackActions, useNavigationContainerRef } from '@react-navigation/native';
@@ -71,10 +71,10 @@ export default function App() {
   const [screenName, setScreenName] = useState<string>();
   const wide = useWide();
   const [fontsLoaded, fontError] = useFonts({
-    Gabarito_700Bold,
-    Gabarito_800ExtraBold,
-    NunitoSans_500Medium,
-    NunitoSans_700Bold,
+    InstrumentSerif_400Regular,
+    InstrumentSerif_400Regular_Italic,
+    DMSans_400Regular,
+    DMSans_600SemiBold,
     ...Ionicons.font,
   });
 

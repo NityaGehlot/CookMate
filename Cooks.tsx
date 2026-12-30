@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Avatar, Button, T } from './ui';
 import { useBlocked } from './blocks';
 import { showDialog } from './Dialog';
-import { colors } from './theme';
+import { colors, radius } from './theme';
 import { followerText, Person, setFollowing } from './UserService';
 
 /** People to follow: a column beside the page on computers, a row to swipe on phones. */
@@ -33,7 +33,7 @@ const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean;
         key={cook.uid}
         style={column
           ? { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }
-          : { width: 132, alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: colors.petal }}
+          : { width: 132, alignItems: 'center', gap: 10, padding: 14, borderRadius: radius, backgroundColor: colors.ivory }}
       >
         <Pressable
           accessibilityRole="link"

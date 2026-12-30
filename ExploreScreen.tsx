@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Cooks from './Cooks';
+import Spotlight from './Spotlight';
 import SearchRecipe from './SearchRecipe';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
 import { useBlocked } from './blocks';
@@ -122,14 +123,17 @@ const ExploreScreen = () => {
     ? (shared ?? []).filter((recipe) => !blocked.has(recipe.uploaderId!) && `${recipe.title} ${recipe.uploaderUsername}`.toLowerCase().includes(searched.toLowerCase()) && matchesFilters(recipe, filters))
     : [];
 
+  const picks = useMemo(() => ideas.filter(({ image }) => image).slice(0, 5), [ideas]);
+
   const browse = (
     <>
+      {picks.length > 0 && <Spotlight recipes={picks} />}
       {!sidePanel && <Cooks cooks={cooks} />}
       {sharedFailed ? <Notice title="Couldn't load recipes" message="Check your connection and try again." action="Try again" onPress={load} />
         : !shared ? <Loading />
         : shared.length === 0 && <Notice title="Nothing uploaded yet" message="Be the first to upload a recipe for everyone on CookMate." action="Upload a recipe" onPress={() => navigation.navigate('UploadRecipeScreen')} />}
       {/* CookMate's own recipes come after everything people have shared */}
-      {(shared || sharedFailed) && <RecipeGrid recipes={[...(shared ?? []), ...ideas].slice(0, shown)} />}
+      {(shared || sharedFailed) && <RecipeGrid recipes={[...(shared ?? []), ...ideas.filter((recipe) => !picks.includes(recipe))].slice(0, shown)} />}
     </>
   );
 

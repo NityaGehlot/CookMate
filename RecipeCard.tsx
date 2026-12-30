@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { Avatar, IconButton, Photo, Plate, T } from './ui';
-import { colors, fonts } from './theme';
+import { colors, fonts, radius } from './theme';
+import { smooth, useCalm } from './motion';
 import { useLikes } from './LikesContext';
 import { recipeFacts, useRecipeActions } from './recipes';
 import { CardRecipe, Recipe } from './types';
@@ -21,6 +22,7 @@ const RecipeCard = ({ recipe, onRemove }: Props) => {
   const { likeCount } = useLikes();
   const likes = likeCount(recipe);
   const minutes = Number(recipe.readyInMinutes);
+  const calm = useCalm();
 
   return (
     <View>
@@ -30,14 +32,17 @@ const RecipeCard = ({ recipe, onRemove }: Props) => {
         onPress={() => open(recipe)}
         style={({ pressed }) => pressed && { opacity: 0.7 }}
       >
-        <View>
-          <Photo uri={recipe.image} title={recipe.title} style={styles.photo} />
+        {({ hovered }: any) => (<>
+        <View style={styles.photo}>
+          <Photo uri={recipe.image} title={recipe.title} style={[StyleSheet.absoluteFill, smooth('transform', 700), hovered && !calm && { transform: [{ scale: 1.06 }] }]} />
           <View style={styles.badges}>
             {likes > 0 && <Badge icon="heart" text={String(likes)} label={`${likes} ${likes === 1 ? 'like' : 'likes'}`} />}
             {minutes > 0 && <Badge icon="time-outline" text={`${minutes} min`} />}
           </View>
         </View>
-        <T v="strong" numberOfLines={2} style={{ marginTop: 8 }}>{recipe.title}</T>
+        <T v="strong" numberOfLines={2} style={{ marginTop: 10 }}>{recipe.title}</T>
+        <View style={[styles.dash, smooth('transform', 400), { transform: [{ scaleX: hovered ? 1 : 0 }] }]} />
+        </>)}
       </Pressable>
       {recipe.uploaderUsername && (
         <Pressable
@@ -84,9 +89,10 @@ export const RecipeLine = ({ recipe }: { recipe: Recipe }) => {
 };
 
 const styles = StyleSheet.create({
-  photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: 12 },
+  photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius, overflow: 'hidden' },
+  dash: { width: 24, height: 2, marginTop: 5, backgroundColor: colors.flame, transformOrigin: 'left' },
   badges: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', gap: 6 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, backgroundColor: 'rgba(52, 20, 58, 0.72)' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, backgroundColor: 'rgba(24, 28, 28, 0.72)' },
   cook: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
   corner: { position: 'absolute', top: 8, right: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },

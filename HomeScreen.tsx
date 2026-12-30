@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Comments, { CommentSheet, useComments } from './Comments';
@@ -9,11 +9,12 @@ import Ingredients from './Ingredients';
 import Steps from './Steps';
 import { showDialog } from './Dialog';
 import { Button, IconButton, Loading, Notice, Segments, T } from './ui';
-import { colors, fonts, useContentWidth, useWide } from './theme';
+import { colors, fonts, useContentWidth, useWide, radius } from './theme';
 import { auth } from './firebase';
 import { useFavorites } from './FavoritesContext';
 import { useLikes } from './LikesContext';
 import { getRecipeIdeas, getSuggestions, recipeKey, toIngredients, toSteps } from './recipes';
+import { useSlide } from './motion';
 import { useBlocked } from './blocks';
 import { loadShared, Person, setFollowing } from './UserService';
 import { CardRecipe } from './types';
@@ -61,6 +62,7 @@ const HomeScreen = () => {
   const feedWidth = contentWidth - (sidePanel ? 384 : 0);
   const postWidth = computer ? Math.min((height - 32) * 0.62, feedWidth - 220, 600) : contentWidth;
 
+  const [tabCenters, setTabCenters] = useState<Partial<Record<Tab, number>>>({});
   const blocked = useBlocked();
   const feed = (tab === 'forYou' ? forYou : (shared ?? []).filter(({ uploaderId }) => followed.includes(uploaderId!)))
     .filter(({ uploaderId }) => !uploaderId || !blocked.has(uploaderId));
@@ -147,7 +149,7 @@ const HomeScreen = () => {
   const onPhoto = feed.length > 0;
 
   return (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: computer ? colors.white : colors.aubergine }}>
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: computer ? colors.white : colors.ink }}>
       <View style={{ flex: 1, minWidth: 0 }} onLayout={(event) => setHeight(Math.round(event.nativeEvent.layout.height))}>
         {height > 0 && feed.length > 0 && (
           <ScrollView
@@ -179,7 +181,7 @@ const HomeScreen = () => {
 
         {feed.length === 0 && (
           <ScrollView contentContainerStyle={[styles.empty, { paddingTop: top + 90 }]}>
-            {waiting ? <Loading color={computer ? colors.beet : colors.white} /> : (
+            {waiting ? <Loading color={computer ? colors.wine : colors.white} /> : (
               <View style={styles.emptyCard}>
                 {tab === 'following' ? (
                   <>
@@ -195,14 +197,17 @@ const HomeScreen = () => {
         <View style={[styles.tabs, { top: top + (computer ? 28 : 12), pointerEvents: 'box-none' }]}>
           <View role="tablist" style={{ flexDirection: 'row', gap: 22 }}>
             {([['following', 'Following'], ['forYou', 'For You']] as [Tab, string][]).map(([key, label]) => {
-              const color = onPhoto || !computer ? colors.white : colors.aubergine;
+              const color = onPhoto || !computer ? colors.white : colors.ink;
               return (
-                <Pressable key={key} role="tab" aria-selected={tab === key} onPress={() => changeTab(key)} style={styles.tab}>
+                <Pressable
+                  key={key} role="tab" aria-selected={tab === key} onPress={() => changeTab(key)} style={styles.tab}
+                  onLayout={({ nativeEvent: { layout } }) => setTabCenters((prev) => ({ ...prev, [key]: layout.x + layout.width / 2 }))}
+                >
                   <T color={color} style={{ fontFamily: fonts.title, fontSize: 18, opacity: tab === key ? 1 : 0.75 }}>{label}</T>
-                  <View style={[styles.underline, tab === key && { backgroundColor: color }]} />
                 </Pressable>
               );
             })}
+            {tabCenters[tab] !== undefined && <Underline at={tabCenters[tab]!} />}
           </View>
           {!computer && (
             <View style={styles.search}><IconButton icon="search" label="Search recipes" color={colors.white} onPress={() => navigation.navigate('Explore')} /></View>
@@ -221,6 +226,9 @@ const HomeScreen = () => {
     </View>
   );
 };
+
+/** The line under the chosen tab. It slides across when you switch. */
+const Underline = ({ at }: { at: number }) => <Animated.View style={[styles.underline, { transform: [{ translateX: useSlide(at - 14) }] }]} />;
 
 type FeedCommentsProps = {
   recipe: CardRecipe; sidePanel: boolean; panel: 'recipe' | 'comments'; setPanel: (panel: 'recipe' | 'comments') => void; open: boolean; onClose: () => void;
@@ -257,13 +265,13 @@ const FeedComments = ({ recipe, sidePanel, panel, setPanel, open, onClose }: Fee
 const styles = StyleSheet.create({
   tabs: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   tab: { minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  underline: { width: 28, height: 3, borderRadius: 2 },
+  underline: { position: 'absolute', left: 0, bottom: 4, width: 28, height: 3, backgroundColor: colors.flame },
   search: { position: 'absolute', right: 8, top: 0 },
   arrows: { position: 'absolute', right: 20, top: '50%', marginTop: -56, gap: 12 },
   arrow: { width: 50, paddingHorizontal: 0, borderRadius: 25 },
   empty: { flexGrow: 1, alignItems: 'center', padding: 22 },
-  emptyCard: { width: '100%', maxWidth: 460, paddingHorizontal: 22, borderRadius: 22, backgroundColor: colors.white },
-  panel: { width: 384, borderLeftWidth: 2, borderLeftColor: colors.petal, backgroundColor: colors.white },
+  emptyCard: { width: '100%', maxWidth: 460, paddingHorizontal: 22, borderRadius: radius, backgroundColor: colors.white },
+  panel: { width: 384, borderLeftWidth: 2, borderLeftColor: colors.ivory, backgroundColor: colors.white },
 });
 
 export default HomeScreen;

@@ -63,7 +63,7 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
         renderItem={({ item }) => {
           const mine = item.senderId === auth.currentUser?.uid;
-          const color = mine ? colors.white : colors.aubergine;
+          const color = mine ? colors.white : colors.ink;
           const { recipe } = item;
           return (
             <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
@@ -94,7 +94,7 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
           onSubmitEditing={send}
           submitBehavior="submit"
           returnKeyType="send"
-          right={<IconButton icon="send" label="Send" color={colors.beet} onPress={send} />}
+          right={<IconButton icon="send" label="Send" color={colors.wine} onPress={send} />}
         />}
       </View>
     </KeyboardAvoidingView>
@@ -103,8 +103,8 @@ const Chat = ({ userId, username, back }: { userId: string; username: string; ba
 
 const styles = StyleSheet.create({
   bubble: { maxWidth: '80%', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20 },
-  mine: { alignSelf: 'flex-end', backgroundColor: colors.beet, borderBottomRightRadius: 6 },
-  theirs: { alignSelf: 'flex-start', backgroundColor: colors.petal, borderBottomLeftRadius: 6 },
+  mine: { alignSelf: 'flex-end', backgroundColor: colors.wine, borderBottomRightRadius: 6 },
+  theirs: { alignSelf: 'flex-start', backgroundColor: colors.ivory, borderBottomLeftRadius: 6 },
 });
 
 export default Chat;

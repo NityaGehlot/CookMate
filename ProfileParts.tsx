@@ -59,6 +59,6 @@ export const ProfileTop = ({
 const styles = StyleSheet.create({
   camera: {
     position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: colors.white,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.beet,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.wine,
   },
 });

@@ -92,7 +92,7 @@ const GroceryListScreen = () => {
                 onSubmitEditing={add}
                 submitBehavior="submit"
                 returnKeyType="done"
-                right={<IconButton icon="add-circle" label="Add item" color={colors.beet} onPress={add} />}
+                right={<IconButton icon="add-circle" label="Add item" color={colors.wine} onPress={add} />}
               />
             </View>
           }
@@ -142,7 +142,7 @@ const GroceryListScreen = () => {
         />
       </View>
       {sidePanel && (
-        <ScrollView style={{ maxWidth: 380, backgroundColor: colors.petal }} contentContainerStyle={{ padding: 28 }}>
+        <ScrollView style={{ maxWidth: 380, backgroundColor: colors.ivory }} contentContainerStyle={{ padding: 28 }}>
           <T v="h2">Shop for a recipe</T>
           <T color={colors.mute} style={{ marginBottom: 12 }}>
             Open one to add its ingredients to your list.

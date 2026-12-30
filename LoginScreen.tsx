@@ -4,6 +4,7 @@ import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/aut
 import { auth } from './firebase';
 import { signUp } from './account';
 import { showDialog } from './Dialog';
+import { Rise, Settle } from './motion';
 import { Button, Field, IconButton, T } from './ui';
 import { colors, fonts, useWide } from './theme';
 
@@ -90,28 +91,26 @@ const LoginScreen = () => {
     }
   };
 
-  const plate = wide ? Math.min(width * 0.62, height * 1.15) : Math.min(width * 1.2, 470);
+  const photoHeight = height * (isSignUp ? 0.32 : 0.42);
 
   return (
     <View style={styles.screen}>
-      <Image
-        source={require('./assets/images/dish.jpg')}
-        style={[
-          { position: 'absolute', width: plate, height: plate, borderRadius: plate / 2 },
-          wide ? { left: -plate * 0.18, top: (height - plate) / 2 } : { right: -plate * 0.32, top: -plate * 0.42 },
-        ]}
-      />
+      <View style={[styles.photo, wide ? { width: '54%', height: '100%' } : { width: '100%', height: photoHeight }]}>
+        <Settle style={StyleSheet.absoluteFill}>
+          <Image source={require('./assets/images/dish.jpg')} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+        </Settle>
+      </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
-          contentContainerStyle={[styles.content, wide ? { justifyContent: 'center', paddingLeft: '56%', paddingRight: 48 } : { justifyContent: 'flex-end' }]}
+          contentContainerStyle={[styles.content, wide ? { justifyContent: 'center', paddingLeft: '58%', paddingRight: '4%' } : { justifyContent: 'flex-end' }]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.form, !wide && { paddingTop: isSignUp ? 200 : 240 }]}>
-            <View style={styles.logoTile}>
-              <Image source={require('./assets/images/CookMateLogo.png')} style={{ width: 55, height: 62 }} resizeMode="contain" />
+          <View style={[styles.form, !wide && { paddingTop: photoHeight }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Image source={require('./assets/images/CookMateLogo.png')} style={{ width: wide ? 66 : 50, height: wide ? 74 : 56, tintColor: colors.flame }} resizeMode="contain" />
+              <Rise by={110}><T v="h1" color={colors.white} style={[styles.name, width >= 1200 && { fontSize: 92, lineHeight: 104 }]}>CookMate</T></Rise>
             </View>
-            <T v="h1" color={colors.white} style={styles.name}>CookMate</T>
-            <T color="#E9D3EA" style={{ fontSize: 18, marginBottom: 26 }}>Find your flavor, every time</T>
+            <Rise by={40} delay={180} style={{ marginBottom: 20 }}><T color={colors.sand} style={styles.tagline}>Find your flavor, every time</T></Rise>
 
             <View style={{ gap: 12 }}>
               {isSignUp && (
@@ -129,7 +128,7 @@ const LoginScreen = () => {
                   <IconButton
                     icon={showPassword ? 'eye-outline' : 'eye-off-outline'}
                     label={showPassword ? 'Hide password' : 'Show password'}
-                    color="#DCC3DF"
+                    color={colors.sand}
                     onPress={() => setShowPassword(!showPassword)}
                   />
                 }
@@ -138,13 +137,13 @@ const LoginScreen = () => {
 
             {isSignUp ? <View style={{ height: 20 }} /> : (
               <Pressable accessibilityRole="button" onPress={resetPassword} style={styles.forgot}>
-                <T v="strong" color="#FFB3A6">Forgot password?</T>
+                <T v="strong" color={colors.sand}>Forgot password?</T>
               </Pressable>
             )}
 
-            <Button label={isSignUp ? 'Create account' : 'Log in'} kind="coral" busy={busy} onPress={submit} />
+            <Button label={isSignUp ? 'Create account' : 'Log in'} kind="flame" busy={busy} onPress={submit} />
             <Pressable accessibilityRole="button" onPress={() => setIsSignUp(!isSignUp)} style={styles.switch}>
-              <T color="#E9D3EA">
+              <T color={colors.sand}>
                 {isSignUp ? 'Already have an account? ' : 'New here? '}
                 <T v="strong" color={colors.white} style={{ fontSize: 16 }}>{isSignUp ? 'Log in' : 'Create an account'}</T>
               </T>
@@ -157,13 +156,12 @@ const LoginScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, overflow: 'hidden', backgroundColor: colors.aubergine },
+  screen: { flex: 1, overflow: 'hidden', backgroundColor: colors.wine },
+  photo: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   content: { flexGrow: 1, padding: 28 },
-  form: { width: '100%', maxWidth: 400, alignSelf: 'center' },
-  logoTile: {
-    width: 84, height: 84, borderRadius: 24, marginBottom: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white,
-  },
-  name: { fontFamily: fonts.heading, fontSize: 56, lineHeight: 60, letterSpacing: -1 },
+  form: { width: '100%', maxWidth: 440, alignSelf: 'center' },
+  name: { fontSize: 70, lineHeight: 80, letterSpacing: -1 },
+  tagline: { fontFamily: fonts.italic, fontSize: 25, lineHeight: 32, paddingBottom: 6 },
   forgot: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', marginBottom: 6 },
   switch: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 8 },
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { collection, deleteDoc, doc, getDoc, getDocs } from 'firebase/firestore';
@@ -7,18 +7,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { auth, firestore } from './firebase';
 import { useBlocked } from './blocks';
 import { unblock } from './BlockedScreen';
+import { native, Rise, Settle, useCalm } from './motion';
 import { useHistory } from './HistoryContext';
 import { showDialog, showToast } from './Dialog';
-import { Avatar, Button, fullPage, Header, IconButton, Loading, Notice, page, Plate, screen, T } from './ui';
+import { Avatar, Button, fullPage, Header, IconButton, Loading, Notice, page, Photo, screen, T } from './ui';
 import Comments, { CommentSheet, useComments } from './Comments';
 import Ingredients from './Ingredients';
 import Steps from './Steps';
 import PostActions from './PostActions';
 import { useLikes } from './LikesContext';
 import { MoreToCook } from './RecipeGrid';
-import Tablecloth from './Tablecloth';
 import { setFollowing } from './UserService';
-import { colors, useContentWidth, useWide } from './theme';
+import { colors, radius, useContentWidth, useWide } from './theme';
 import { getLibraryRecipe } from './library';
 import { isLibraryId, isRemovedId } from './recipeIds';
 import { toStored } from './stored';
@@ -80,6 +80,8 @@ const RecipeDetailScreen = () => {
     }
   };
 
+  const [scrolled] = useState(() => new Animated.Value(0));
+  const calm = useCalm();
   const blocked = useBlocked();
   const removed = isRemovedId(id); // someone followed an old link
   useEffect(() => { if (!removed) load(); }, [id]);
@@ -162,19 +164,17 @@ const RecipeDetailScreen = () => {
   const writeComment = () => (wide ? setWriteRequests((count) => count + 1) : setCommentsOpen(true));
 
   const dish = (
-    <Tablecloth title={recipe.title} check={wide ? 40 : 30} style={wide ? { width: '46%' } : { height: Math.min(width * 0.86, 420) }}>
-      {(clothWidth, clothHeight) => {
-        const size = Math.min(clothWidth, clothHeight) * 0.84;
-        return recipe.image
-          ? <View style={[styles.rim, { borderRadius: size / 2 }]}><Plate uri={recipe.image} title={recipe.title} size={size - 24} /></View>
-          : <Plate title={recipe.title} size={size} />;
-      }}
-    </Tablecloth>
+    <View style={[{ overflow: 'hidden' }, wide ? { width: '46%' } : { height: Math.min(width, 460) }]}>
+      {/* The photo scrolls away slower than the page */}
+      <Animated.View style={[StyleSheet.absoluteFill, !calm && { transform: [{ translateY: scrolled.interpolate({ inputRange: [0, 600], outputRange: [0, 210], extrapolate: 'clamp' }) }] }]}>
+        <Settle style={StyleSheet.absoluteFill}><Photo uri={recipe.image} title={recipe.title} size={700} style={StyleSheet.absoluteFill} /></Settle>
+      </Animated.View>
+    </View>
   );
 
   const about = (
     <View style={[styles.about, wide ? { flex: 1, paddingHorizontal: 52, paddingVertical: 40 } : { padding: 22, paddingBottom: 28 }]}>
-      <T v="h1" color={colors.white} style={wide && { fontSize: 52, lineHeight: 54, letterSpacing: -1 }}>{recipe.title}</T>
+      <Rise by={wide ? 220 : 140}><T v="h1" color={colors.white} style={[{ paddingBottom: 4 }, wide && { fontSize: 66, lineHeight: 68, letterSpacing: -1 }]}>{recipe.title}</T></Rise>
       {isUploaded ? (
         <View style={styles.cook}>
           <Pressable
@@ -201,7 +201,7 @@ const RecipeDetailScreen = () => {
         <View style={styles.facts}>
           {facts.map(([icon, text]) => (
             <View key={icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name={icon} size={22} color={colors.coral} />
+              <Ionicons name={icon} size={22} color={colors.flame} />
               <T v="strong" color={colors.white}>{text}</T>
             </View>
           ))}
@@ -231,8 +231,12 @@ const RecipeDetailScreen = () => {
 
   return (
     <View style={screen}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={wide && { flexDirection: 'row', minHeight: 460 }}>
+      <Animated.ScrollView
+        contentContainerStyle={{ paddingBottom: 40 }}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], { useNativeDriver: native })}
+      >
+        <View style={wide && { flexDirection: 'row', minHeight: 520 }}>
           {dish}
           {about}
         </View>
@@ -257,7 +261,7 @@ const RecipeDetailScreen = () => {
         </View>
         <MoreToCook first={isMine ? [] : others} skip={id} style={fullPage} />
         {wide && back}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {!wide && back}
       {!wide && <CommentSheet visible={commentsOpen} {...commentProps} />}
@@ -273,14 +277,13 @@ const WebLink = ({ label, url }: { label: string; url?: string }) => (
 );
 
 const styles = StyleSheet.create({
-  back: { position: 'absolute', left: 20, borderRadius: 22, boxShadow: '0 2px 10px rgba(52, 20, 58, 0.3)' },
-  rim: { padding: 12, backgroundColor: colors.white, boxShadow: '0 10px 30px rgba(52, 20, 58, 0.28)' },
-  about: { justifyContent: 'center', backgroundColor: colors.aubergine },
+  back: { position: 'absolute', left: 20, borderRadius: 22, boxShadow: '0 2px 10px rgba(24, 28, 28, 0.3)' },
+  about: { justifyContent: 'center', backgroundColor: colors.wine },
   cook: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 8, marginTop: 18 },
-  ingredients: { padding: 20, borderRadius: 22, backgroundColor: colors.petal },
-  steps: { padding: 20, borderRadius: 22, borderWidth: 2, borderColor: colors.line },
-  comments: { minHeight: 320, maxHeight: 520, borderRadius: 22, borderWidth: 2, borderColor: colors.line, overflow: 'hidden' },
+  ingredients: { padding: 20, borderRadius: radius, backgroundColor: colors.ivory },
+  steps: { padding: 20, borderRadius: radius, borderWidth: 1, borderColor: colors.line },
+  comments: { minHeight: 320, maxHeight: 520, borderRadius: radius, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
 });
 
 export default RecipeDetailScreen;

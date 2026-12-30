@@ -5,8 +5,9 @@ import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { blockPerson } from './blocks';
 import { showDialog, showToast } from './Dialog';
+import { Pop } from './motion';
 import { Button, Chip, Field, IconButton, T } from './ui';
-import { colors } from './theme';
+import { colors, radius } from './theme';
 
 /** What someone wants to report, and who it belongs to. */
 export type Reportable = {
@@ -104,7 +105,7 @@ export const SafetyHost = () => {
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close" tabIndex={-1} onPress={close} />
-        <View style={styles.sheet} role="dialog" aria-label={reporting ? `Report this ${kind}` : 'More options'}>
+        <Pop style={styles.pop}><View style={styles.sheet} role="dialog" aria-label={reporting ? `Report this ${kind}` : 'More options'}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
             <T v="h2" numberOfLines={1} style={{ flex: 1 }}>{reporting ? `Report this ${kind}` : ownerName}</T>
             <IconButton icon="close" label="Close" onPress={close} />
@@ -125,7 +126,7 @@ export const SafetyHost = () => {
               <Button label="Send report" busy={busy} disabled={!reason} onPress={send} style={{ marginTop: 18 }} />
             </ScrollView>
           )}
-        </View>
+        </View></Pop>
       </View>
     </Modal>
   );
@@ -139,8 +140,9 @@ const Choice = ({ icon, label, onPress }: { icon: 'flag-outline' | 'ban-outline'
 );
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, padding: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(52, 20, 58, 0.6)' },
-  sheet: { width: '100%', maxWidth: 420, maxHeight: '88%', padding: 22, borderRadius: 22, backgroundColor: colors.white },
+  backdrop: { flex: 1, padding: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(24, 28, 28, 0.6)' },
+  pop: { width: '100%', maxWidth: 420, maxHeight: '88%' },
+  sheet: { maxHeight: '100%', padding: 22, borderRadius: radius, backgroundColor: colors.white },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 20 },
 });

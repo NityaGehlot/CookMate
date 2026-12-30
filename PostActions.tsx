@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { auth } from './firebase';
 import { showSafety } from './Safety';
+import { Bounce } from './motion';
 import ShareSheet from './ShareSheet';
 import { T } from './ui';
 import { colors, fonts } from './theme';
@@ -33,9 +34,9 @@ const PostActions = ({ recipe, comments = 0, onComment, layout, onPhoto }: Props
   const likes = likeCount(recipe);
 
   const actions: { icon: string; label: string; text: string; on?: boolean; tint?: string; onPress: () => void }[] = [
-    { icon: liked ? 'heart' : 'heart-outline', label: liked ? 'Unlike' : 'Like', text: likes ? short(likes) : 'Like', on: liked, tint: colors.coral, onPress: () => toggleLike(recipe) },
+    { icon: liked ? 'heart' : 'heart-outline', label: liked ? 'Unlike' : 'Like', text: likes ? short(likes) : 'Like', on: liked, tint: colors.flame, onPress: () => toggleLike(recipe) },
     { icon: 'chatbubble-ellipses-outline', label: 'Comments', text: comments ? short(comments) : 'Comment', onPress: onComment },
-    { icon: saved ? 'bookmark' : 'bookmark-outline', label: saved ? 'Remove from saved' : 'Save recipe', text: saved ? 'Saved' : 'Save', on: saved, tint: '#FFC94A', onPress: () => toggleSaved(recipe) },
+    { icon: saved ? 'bookmark' : 'bookmark-outline', label: saved ? 'Remove from saved' : 'Save recipe', text: saved ? 'Saved' : 'Save', on: saved, tint: colors.sand, onPress: () => toggleSaved(recipe) },
     { icon: 'arrow-redo-outline', label: 'Share', text: 'Share', onPress: () => setSharing(true) },
     ...(uploaderId && uploaderId !== auth.currentUser?.uid ? [{
       icon: 'ellipsis-horizontal', label: 'Report or block', text: 'More',
@@ -54,10 +55,10 @@ const PostActions = ({ recipe, comments = 0, onComment, layout, onPhoto }: Props
           onPress={onPress}
           style={({ pressed }) => [styles.action, pressed && { transform: [{ scale: 0.88 }] }]}
         >
-          <View style={[styles.circle, { backgroundColor: onPhoto ? (layout === 'row' ? colors.aubergineSoft : 'rgba(52, 20, 58, 0.55)') : layout === 'side' ? colors.petal : colors.white }]}>
-            <Ionicons name={icon as any} size={25} color={on ? (onPhoto ? tint : colors.beet) : onPhoto ? colors.white : colors.aubergine} />
+          <View style={[styles.circle, { backgroundColor: onPhoto ? (layout === 'row' ? colors.wineSoft : 'rgba(24, 28, 28, 0.55)') : layout === 'side' ? colors.ivory : colors.white }]}>
+            <Bounce on={on}><Ionicons name={icon as any} size={25} color={on ? (onPhoto || liked && icon === 'heart' ? tint : colors.wine) : onPhoto ? colors.white : colors.ink} /></Bounce>
           </View>
-          <T style={styles.count} color={onPhoto ? colors.white : colors.aubergine}>{text}</T>
+          <T style={styles.count} color={onPhoto ? colors.white : colors.ink}>{text}</T>
         </Pressable>
       ))}
       <ShareSheet recipe={recipe} visible={sharing} onClose={() => setSharing(false)} />

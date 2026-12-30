@@ -18,5 +18,5 @@ const pictures: [RegExp, string][] = [
 export const dishPicture = (title: string) => pictures.find(([words]) => words.test(title.toLowerCase()))?.[1] ?? '🍽️';
 
 /** Each recipe keeps the same tablecloth everywhere it shows up. */
-const cloths = [colors.beet, colors.coral, colors.leaf];
+const cloths = [colors.wine, colors.flame, colors.leaf];
 export const clothColor = (title: string) => cloths[[...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % cloths.length];
