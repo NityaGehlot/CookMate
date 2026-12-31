@@ -22,7 +22,7 @@ const PeopleList = ({ people, failed, onRetry, onOpen, chosen, empty }: Props) =
     keyExtractor={(person) => person.uid}
     keyboardShouldPersistTaps="handled"
     contentContainerStyle={[page, { paddingBottom: 40 }]}
-    renderItem={({ item }) => <UserRow uid={item.uid} name={item.username} detail={followerText(item.followersCount)} chosen={item.uid === chosen} onPress={() => onOpen(item)} />}
+    renderItem={({ item }) => <UserRow uid={item.uid} name={item.username} detail={item.reason ?? followerText(item.followersCount)} chosen={item.uid === chosen} onPress={() => onOpen(item)} />}
     ListEmptyComponent={
       failed ? <Notice title="Couldn't load people" message="Check your connection and try again." action="Try again" onPress={onRetry} />
         : !people ? <Loading /> : empty

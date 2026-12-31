@@ -2,35 +2,27 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import PeopleList from './PeopleList';
-import { getAllCooks, Person, searchUsersByPartialUsername } from './UserService';
+import { matchNames } from './matching';
+import { getEveryone, Person } from './UserService';
 import { Field, Header, Notice, page, screen } from './ui';
 
 const SearchUserScreen = () => {
   const navigation = useNavigation<any>();
   const [text, setText] = useState('');
-  const [people, setPeople] = useState<Person[] | null>(null);
+  const [everyone, setEveryone] = useState<Person[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setFailed(false);
-    let current = true;
-    setPeople(null);
-    // Wait for a pause in typing before searching
-    const timer = setTimeout(async () => {
-      try {
-        const found = text.trim() ? await searchUsersByPartialUsername(text) : await getAllCooks();
-        if (current) setPeople(found);
-      } catch (error) {
-        console.error('Searching people failed:', error);
-        if (current) setFailed(true);
-      }
-    }, 300);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [text, attempt]);
+    getEveryone().then(setEveryone).catch((error) => {
+      console.error('Loading people failed:', error);
+      setFailed(true);
+    });
+  }, [attempt]);
+
+  // Without a name to look for, only show people to follow
+  const people = everyone && (text.trim() ? matchNames(everyone, text, ({ username }) => username) : everyone.filter(({ followed }) => !followed));
 
   return (
     <View style={screen}>

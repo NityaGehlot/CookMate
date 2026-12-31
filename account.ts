@@ -5,6 +5,7 @@ import {
   arrayRemove, collection, deleteDoc, doc, DocumentReference, getDoc, getDocs, increment, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
+import { forgetDevice } from './device';
 import { getLibrary } from './library';
 import { isLibraryId } from './recipeIds';
 import { chatIdWith, getTheirRecipes } from './UserService';
@@ -145,5 +146,6 @@ export const deleteAccount = async (password: string) => {
 
   for (const list of myLists) await removeAll((await getDocs(collection(mine, list))).docs.map((entry) => entry.ref));
   await deleteDoc(mine);
+  await forgetDevice(myId);
   await deleteUser(user);
 };

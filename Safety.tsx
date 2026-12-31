@@ -18,6 +18,8 @@ export type Reportable = {
   text: string;
   ownerId: string;
   ownerName: string;
+  /** Offers to stop recommending it. */
+  onHide?: () => void;
 };
 
 const reasons = {
@@ -73,7 +75,7 @@ export const SafetyHost = () => {
   }, []);
 
   if (!item) return null;
-  const { kind, id, recipeId, text, ownerId, ownerName } = item;
+  const { kind, id, recipeId, text, ownerId, ownerName, onHide } = item;
   const close = () => setItem(null);
 
   const send = async () => {
@@ -106,13 +108,14 @@ export const SafetyHost = () => {
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close" tabIndex={-1} onPress={close} />
         <View style={styles.sheet} role="dialog" aria-label={reporting ? `Report this ${kind}` : 'More options'}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-            <T v="h2" numberOfLines={1} style={{ flex: 1 }}>{reporting ? `Report this ${kind}` : ownerName}</T>
+            <T v="h2" numberOfLines={1} style={{ flex: 1 }}>{reporting ? `Report this ${kind}` : onHide ? text : ownerName}</T>
             <IconButton icon="close" label="Close" onPress={close} />
           </View>
           {!reporting ? (
             <>
-              <Choice icon="flag-outline" label={`Report this ${kind}`} onPress={() => setReporting(true)} />
-              <Choice icon="ban-outline" label={`Block ${ownerName}`} onPress={() => { close(); confirmBlock(ownerId, ownerName); }} />
+              {onHide && <Choice icon="eye-off-outline" label="Not interested" color={colors.ink} onPress={() => { close(); onHide(); }} />}
+              {ownerId !== '' && <Choice icon="flag-outline" label={`Report this ${kind}`} onPress={() => setReporting(true)} />}
+              {ownerId !== '' && <Choice icon="ban-outline" label={`Block ${ownerName}`} onPress={() => { close(); confirmBlock(ownerId, ownerName); }} />}
             </>
           ) : (
             <ScrollView keyboardShouldPersistTaps="handled">
@@ -131,10 +134,10 @@ export const SafetyHost = () => {
   );
 };
 
-const Choice = ({ icon, label, onPress }: { icon: 'flag-outline' | 'ban-outline'; label: string; onPress: () => void }) => (
+const Choice = ({ icon, label, color = colors.alert, onPress }: { icon: 'flag-outline' | 'ban-outline' | 'eye-off-outline'; label: string; color?: string; onPress: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.choice, pressed && { opacity: 0.6 }]}>
-    <Ionicons name={icon} size={24} color={colors.alert} />
-    <T v="h3" color={colors.alert}>{label}</T>
+    <Ionicons name={icon} size={24} color={color} />
+    <T v="h3" color={color}>{label}</T>
   </Pressable>
 );
 

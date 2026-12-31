@@ -4,7 +4,7 @@ import RecipeCard from './RecipeCard';
 import { T } from './ui';
 import { useContentWidth } from './theme';
 import { useBlocked } from './blocks';
-import { getRecipeIdeas } from './recipes';
+import { getRecipeIdeas, getSimilar } from './recipes';
 import { CardRecipe, Recipe } from './types';
 
 type GridProps = {
@@ -54,6 +54,26 @@ export const MoreToCook = ({ title = 'More to cook', first = [], skip, rows = 2,
     <View style={[{ marginTop: 40 }, style]}>
       <T v="h2" style={{ marginBottom: 16 }}>{title}</T>
       <RecipeGrid recipes={ideas} rows={rows} />
+    </View>
+  );
+};
+
+/** Recipes that share a kind of food, place, name or ingredients with this one. */
+export const MoreLikeThis = ({ recipe, style }: { recipe: Recipe; style?: StyleProp<ViewStyle> }) => {
+  const [similar, setSimilar] = useState<Recipe[]>([]);
+  useEffect(() => {
+    let current = true;
+    setSimilar([]);
+    getSimilar(recipe)
+      .then((found) => { if (current) setSimilar(found); })
+      .catch((error) => console.error('Finding similar recipes failed:', error));
+    return () => { current = false; };
+  }, [recipe.id]);
+  if (!similar.length) return null;
+  return (
+    <View style={[{ marginTop: 40 }, style]}>
+      <T v="h2" style={{ marginBottom: 16 }}>More like this</T>
+      <RecipeGrid recipes={similar} rows={2} />
     </View>
   );
 };

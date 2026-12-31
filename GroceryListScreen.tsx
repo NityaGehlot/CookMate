@@ -7,7 +7,9 @@ import { showDialog } from './Dialog';
 import { RecipeLine } from './RecipeCard';
 import { useRecipeIdeas } from './RecipeGrid';
 import { useFavorites } from './FavoritesContext';
-import { Button, CheckRow, Field, Header, IconButton, Loading, Notice, page, screen, T } from './ui';
+import { getIngredientNames } from './library';
+import { matchNames, plain } from './matching';
+import { Button, CheckRow, Field, Header, IconButton, Loading, Notice, page, Pill, screen, T } from './ui';
 import { colors, useContentWidth } from './theme';
 
 /** Google Maps searches near wherever the person is. */
@@ -20,6 +22,8 @@ const GroceryListScreen = () => {
   const [items, setItems] = useState<Item[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [newItem, setNewItem] = useState('');
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => { getIngredientNames().then(setNames).catch(() => {}); }, []); // only for suggestions
   const { favorites } = useFavorites();
   const ideas = useRecipeIdeas();
   const sidePanel = useContentWidth() >= 1000;
@@ -56,8 +60,12 @@ const GroceryListScreen = () => {
     }
   };
 
-  const add = () => {
-    const ingredient = newItem.trim();
+  const typed = plain(newItem);
+  const have = new Set((items ?? []).map(({ ingredient }) => plain(ingredient)));
+  const suggestions = typed.length < 2 ? [] : matchNames(names, newItem, (name) => name).filter((name) => plain(name) !== typed && !have.has(plain(name))).slice(0, 5);
+
+  const add = (item = newItem) => {
+    const ingredient = item.trim();
     if (!ingredient) return;
     setNewItem('');
     run(`Couldn't add ${ingredient}`, () => addDoc(collection(firestore, path), { ingredient, checked: false }));
@@ -89,11 +97,16 @@ const GroceryListScreen = () => {
                 placeholder="Add an item"
                 value={newItem}
                 onChangeText={setNewItem}
-                onSubmitEditing={add}
+                onSubmitEditing={() => add()}
                 submitBehavior="submit"
                 returnKeyType="done"
-                right={<IconButton icon="add-circle" label="Add item" color={colors.accent} onPress={add} />}
+                right={<IconButton icon="add-circle" label="Add item" color={colors.accent} onPress={() => add()} />}
               />
+              {suggestions.length > 0 && (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                  {suggestions.map((name) => <Pill key={name} icon="add" label={name} name={`Add ${name}`} onPress={() => add(name)} />)}
+                </View>
+              )}
             </View>
           }
           renderItem={({ item }) => (

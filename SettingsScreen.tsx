@@ -66,6 +66,7 @@ const SettingsScreen = () => {
         </Group>
         <Group title="Your app">
           {canChangeLook && row('look', 'moon-outline', lookNames[look])}
+          {row('feed', 'sparkles-outline')}
           {row('history', 'time-outline', me?.keepHistory === false ? 'Paused' : undefined)}
         </Group>
         <Group title="Help and about">

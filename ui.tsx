@@ -83,10 +83,10 @@ export const IconButton = ({ icon, label, onPress, color = colors.ink, backgroun
 );
 
 type FieldProps = TextInputProps & {
-  ref?: React.Ref<TextInput>; label?: string; dark?: boolean; right?: React.ReactNode; left?: IconName; fieldColor?: string };
+  ref?: React.Ref<TextInput>; onOpen?: () => void; label?: string; dark?: boolean; right?: React.ReactNode; left?: IconName; fieldColor?: string };
 
 /** A text field. `label` shows above it; without one the placeholder names it. */
-export const Field = ({ label, dark, right, left, fieldColor, style, multiline, ...props }: FieldProps) => {
+export const Field = ({ label, dark, right, left, fieldColor, style, multiline, onOpen, ...props }: FieldProps) => {
   const [focused, setFocused] = useState(false);
   return (
     <View>
@@ -104,7 +104,7 @@ export const Field = ({ label, dark, right, left, fieldColor, style, multiline, 
           accessibilityLabel={label ?? props.placeholder}
           placeholderTextColor={dark ? '#DCC3DF' : colors.mute}
           multiline={multiline}
-          onFocus={() => setFocused(true)}
+          onFocus={() => { setFocused(true); onOpen?.(); }}
           onBlur={() => setFocused(false)}
           {...props}
           style={[styles.input, { color: dark ? colors.white : colors.ink }, multiline && styles.multiline, style]}
@@ -232,6 +232,14 @@ export const Chip = ({ label, on, onPress }: { label: string; on: boolean; onPre
     style={[styles.chip, on && { backgroundColor: colors.beet }]}
   >
     <T v="strong" color={on ? colors.white : colors.ink}>{label}</T>
+  </Pressable>
+);
+
+/** Something short to tap, like a related search. */
+export const Pill = ({ label, icon, name, onPress }: { label: string; icon?: IconName; /** For screen readers, if the label isn't enough. */ name?: string; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} onPress={onPress} style={({ pressed }) => [styles.chip, { flexDirection: 'row', alignItems: 'center', gap: 7 }, pressed && { opacity: 0.6 }]}>
+    {icon && <Ionicons name={icon} size={17} color={colors.accent} />}
+    <T v="strong">{label}</T>
   </Pressable>
 );
 

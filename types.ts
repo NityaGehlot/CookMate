@@ -26,8 +26,7 @@ export type RootStackParamList = {
     isUploaded?: boolean;
     ownerId?: string;
     source?: string;
-    recommendedReason?: string;
-    favoriteTitle?: string;
+    why?: string;
   };
 };
 
@@ -45,8 +44,8 @@ export type Recipe = {
     mealType: string;
     isUploaded?: boolean;
     uploaderId?: string;
-    reason?: string;
-    favoriteTitle?: string;
+    /** Why it was recommended, like "Because you saved Beef stew". */
+    why?: string;
     likes?: number;
     /** One per line. Only on recipes that arrived with their full details. */
     ingredients?: string;

@@ -11,37 +11,29 @@ import { showDialog, showToast } from './Dialog';
 import { Button, IconButton, Loading, Notice, Segments, T } from './ui';
 import { colors, fonts, useContentWidth, useWide } from './theme';
 import { auth } from './firebase';
-import { useFavorites } from './FavoritesContext';
+import { getMemory, markSeen, memoryReady, useMemory } from './device';
+import { getLibrary } from './library';
+import { arrangeFeed, useTaste } from './taste';
 import { useLikes } from './LikesContext';
-import { getRecipeIdeas, getSuggestions, recipeKey, toIngredients, toSteps } from './recipes';
+import { recipeKey, toIngredients, toSteps } from './recipes';
 import { useBlocked } from './blocks';
 import { loadShared, Person, setFollowing } from './UserService';
-import { CardRecipe } from './types';
+import { CardRecipe, Recipe } from './types';
 
 type Tab = 'forYou' | 'following';
-
-/** Adds recipes after the ones already seen, alternating them with what was coming up. */
-const mixIn = (feed: CardRecipe[], incoming: CardRecipe[], seen: number) => {
-  const known = new Set(feed.map(recipeKey));
-  const fresh = incoming.filter((recipe) => !known.has(recipeKey(recipe)));
-  const upNext = feed.slice(seen);
-  const mixed: CardRecipe[] = [];
-  for (let i = 0; i < Math.max(upNext.length, fresh.length); i++) {
-    if (fresh[i]) mixed.push(fresh[i]);
-    if (upNext[i]) mixed.push(upNext[i]);
-  }
-  return [...feed.slice(0, seen), ...mixed];
-};
 
 /** The feed: one recipe at a time, from cooks on CookMate and from its own recipe file. */
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const focused = useIsFocused();
   const { top } = useSafeAreaInsets();
-  const { favorites } = useFavorites();
+  const taste = useTaste();
+  const { hidden } = useMemory();
   const { setCounts, loadCount } = useLikes();
   const [tab, setTab] = useState<Tab>('forYou');
-  const [forYou, setForYou] = useState<CardRecipe[]>([]);
+  const [library, setLibrary] = useState<Recipe[]>([]);
+  const [forYou, setForYou] = useState<CardRecipe[]>([]); // every recipe, in order
+  const [length, setLength] = useState(24); // how much of it is on the page so far
   const [shared, setShared] = useState<CardRecipe[] | null>(null);
   const [cooks, setCooks] = useState<Person[]>([]);
   const [followed, setFollowed] = useState<string[]>([]);
@@ -51,9 +43,7 @@ const HomeScreen = () => {
   const [panel, setPanel] = useState<'recipe' | 'comments'>('recipe');
   const [commentsOpen, setCommentsOpen] = useState(false);
   const list = useRef<ScrollView>(null);
-  const seen = useRef(0); // how many For You posts must stay where they are
-  const nextIdea = useRef(24); // how far through CookMate's own recipes the feed is
-  const suggestedOnce = useRef(false);
+  const reached = useRef(-1); // how far down For You you are. Posts up to the next one stay where they are.
 
   const computer = useWide();
   const contentWidth = useContentWidth();
@@ -62,13 +52,11 @@ const HomeScreen = () => {
   const postWidth = computer ? Math.min((height - 32) * 0.62, feedWidth - 220, 600) : contentWidth;
 
   const blocked = useBlocked();
-  const feed = (tab === 'forYou' ? forYou : (shared ?? []).filter(({ uploaderId }) => followed.includes(uploaderId!)))
-    .filter(({ uploaderId }) => !uploaderId || !blocked.has(uploaderId));
+  const feed = (tab === 'forYou' ? forYou.slice(0, length) : (shared ?? []).filter(({ uploaderId }) => followed.includes(uploaderId!)))
+    .filter(({ id, uploaderId }) => (!uploaderId || !blocked.has(uploaderId)) && !hidden.includes(String(id)));
   // Blocking someone can leave fewer posts than where you'd scrolled to
   useEffect(() => { if (feed.length && active >= feed.length) setActive(feed.length - 1); }, [active, feed.length]);
   const recipe = feed[active] as CardRecipe | undefined;
-
-  const add = useCallback((recipes: CardRecipe[]) => setForYou((prev) => mixIn(prev, recipes, prev.length ? seen.current + 1 : 0)), []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,40 +66,53 @@ const HomeScreen = () => {
         setCooks(found.cooks);
         setFollowed(found.following);
         setCounts(found.recipes);
-        add(found.recipes);
       }).catch((error) => {
         console.error('Loading shared recipes failed:', error);
         setShared([]);
       }),
-      getRecipeIdeas().then(add).catch((error) => console.error('Loading recipe ideas failed:', error)),
+      memoryReady().then(getLibrary).then(setLibrary).catch((error) => console.error('Loading recipes failed:', error)),
     ]);
     setLoading(false);
-  }, [add, setCounts]);
+  }, [setCounts]);
 
   useEffect(() => { load(); }, [load]);
 
+  // What's coming up changes as you save, like and open things
   useEffect(() => {
-    // Saved recipes arrive a moment after the screen opens
-    if (!favorites.length || suggestedOnce.current) return;
-    suggestedOnce.current = true;
-    getSuggestions(favorites).then(add).catch((error) => console.error('Loading suggestions failed:', error));
-  }, [favorites, add]);
+    if (!library.length && !shared?.length) return;
+    setForYou((prev) => arrangeFeed({
+      shared: shared ?? [], library, taste, seen: getMemory().seen, following: followed,
+      keep: prev.slice(0, reached.current < 0 ? 0 : reached.current + 2),
+    }));
+    // Following someone from the feed shouldn't reshuffle it
+  }, [library, shared, taste]);
 
   useEffect(() => {
-    if (tab !== 'forYou') return;
-    seen.current = active;
-    if (loading || !forYou.length || active < forYou.length - 4) return;
-    nextIdea.current += 24;
-    getRecipeIdeas(nextIdea.current - 24)
-      .then((found) => setForYou((prev) => mixIn(prev, found, prev.length)))
-      .catch((error) => console.error('Loading more recipes failed:', error));
-  }, [active, tab, forYou.length, loading]);
+    if (tab !== 'forYou' || !recipe) return;
+    // Its place in the whole list, counting anything hidden
+    reached.current = Math.max(reached.current, forYou.findIndex((other) => recipeKey(other) === recipeKey(recipe)));
+    if (active >= feed.length - 4) setLength((prev) => (prev < forYou.length ? prev + 24 : prev));
+    if (!focused) return;
+    const timer = setTimeout(() => markSeen(recipe.id), 1500); // not just scrolled past
+    return () => clearTimeout(timer);
+  }, [active, tab, focused, recipe && recipeKey(recipe), feed.length, forYou.length]);
 
   useEffect(() => { if (recipe) loadCount(recipe); }, [recipe && recipeKey(recipe), loadCount]);
 
   const goTo = useCallback((index: number, animated = true) => {
     if (index >= 0 && index < feed.length) list.current?.scrollTo({ y: index * height, animated });
   }, [feed.length, height]);
+
+  // Undoing "Not interested" goes back to that recipe. Browsers would stay on the one after it.
+  const wasHidden = useRef(hidden);
+  useEffect(() => {
+    const back = wasHidden.current.find((id) => !hidden.includes(id));
+    wasHidden.current = hidden;
+    const index = back ? feed.findIndex(({ id }) => String(id) === back) : -1;
+    if (index < 0 || !focused) return;
+    const timer = setTimeout(() => goTo(index, false), 60); // once it's on the page
+    return () => clearTimeout(timer);
+  }, [hidden]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !focused) return;
@@ -205,7 +206,7 @@ const HomeScreen = () => {
             })}
           </View>
           {!computer && (
-            <View style={styles.search}><IconButton icon="search" label="Search recipes" color={colors.white} onPress={() => navigation.navigate('Explore')} /></View>
+            <View style={styles.search}><IconButton icon="search" label="Search recipes" color={colors.white} onPress={() => navigation.navigate('Explore', { typing: true, at: Date.now() })} /></View>
           )}
         </View>
 

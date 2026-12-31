@@ -1,7 +1,7 @@
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { auth, firestore } from './firebase';
 import { rememberPicture } from './pictures';
-import { CardRecipe, User } from './types';
+import { CardRecipe } from './types';
 
 export type Person = {
   uid: string; username: string; followersCount: number;
@@ -9,6 +9,9 @@ export type Person = {
   isPrivate: boolean;
   /** False if they've turned messages off. */
   takesMessages: boolean;
+  /** Why you might know them, like "Followed by Ana". */
+  reason?: string;
+  followed?: boolean;
 };
 
 const toPerson = (uid: string, data: any): Person => {
@@ -24,25 +27,27 @@ const toPerson = (uid: string, data: any): Person => {
 
 export const followerText = (count: number) => `${count} ${count === 1 ? 'follower' : 'followers'}`;
 
-export const searchUsersByPartialUsername = async (input: string): Promise<Person[]> => {
-  const normalizedInput = input.trim().toLowerCase();
-  const snapshot = await getDocs(collection(firestore, 'users'));
-  return snapshot.docs
-    .filter((user) => user.id !== auth.currentUser?.uid)
-    .filter((user) => (user.data() as User).username?.toLowerCase().includes(normalizedInput))
-    .map((user) => toPerson(user.id, user.data()));
-};
+type Users = { id: string; data: () => any }[];
 
-/** People you don't follow yet, most followed first. */
-export const getCooks = (users: { id: string; data: () => any }[]): Person[] => {
+/** Everyone else: people who follow you first, then people your friends follow, then the most followed. */
+export const sortPeople = (users: Users): Person[] => {
   const myId = auth.currentUser?.uid ?? '';
-  return users
-    .filter((user) => user.id !== myId && user.data().username && !(user.data().followers ?? []).includes(myId))
-    .map((user) => toPerson(user.id, user.data()))
-    .sort((a, b) => b.followersCount - a.followersCount);
+  const others = users.filter((user) => user.id !== myId && user.data().username);
+  const iFollow = others.filter((user) => (user.data().followers ?? []).includes(myId));
+  return others
+    .map((user) => {
+      const data = user.data();
+      const followsYou = (data.following ?? []).includes(myId);
+      const mutual = iFollow.filter(({ id }) => id !== user.id && (data.followers ?? []).includes(id)).map((friend) => friend.data().username);
+      const more = mutual.length - 1;
+      const reason = followsYou ? 'Follows you' : mutual.length ? `Followed by ${mutual[0]}${more ? ` and ${more} ${more === 1 ? 'other' : 'others'}` : ''}` : undefined;
+      return { person: { ...toPerson(user.id, data), followed: iFollow.includes(user), reason }, points: (followsYou ? 1000 : 0) + mutual.length * 10 };
+    })
+    .sort((a, b) => b.points - a.points || b.person.followersCount - a.person.followersCount)
+    .map(({ person }) => person);
 };
 
-export const getAllCooks = async () => getCooks((await getDocs(collection(firestore, 'users'))).docs);
+export const getEveryone = async () => sortPeople((await getDocs(collection(firestore, 'users'))).docs);
 
 /** Your request to follow a private account. */
 const myRequest = (otherId: string) => doc(firestore, 'users', otherId, 'followRequests', auth.currentUser!.uid);
@@ -119,8 +124,8 @@ export const getTheirRecipes = async (userId: string, list: 'uploadedRecipes' | 
 
 const sharedAt = (recipe: any) => recipe.createdAt?.toMillis?.() ?? 0;
 
-/** Everything other people have shared, newest first, plus who you follow and who you could. */
-export const loadShared = async (): Promise<{ recipes: CardRecipe[]; cooks: Person[]; following: string[] }> => {
+/** Everything other people have shared, newest first, plus everyone here, who you follow and who you could. */
+export const loadShared = async (): Promise<{ recipes: CardRecipe[]; cooks: Person[]; people: Person[]; following: string[] }> => {
   const myId = auth.currentUser?.uid ?? '';
   const others = (await getDocs(collection(firestore, 'users'))).docs.filter((user) => user.id !== myId);
   others.forEach((user) => rememberPicture(user.id, user.data()));
@@ -135,9 +140,11 @@ export const loadShared = async (): Promise<{ recipes: CardRecipe[]; cooks: Pers
       }));
     })
   );
+  const people = sortPeople(others);
   return {
     recipes: perUser.flat().sort((a, b) => sharedAt(b) - sharedAt(a)),
-    cooks: getCooks(others),
+    people,
+    cooks: people.filter(({ followed }) => !followed),
     following: others.filter((user) => (user.data().followers ?? []).includes(myId)).map((user) => user.id),
   };
 };

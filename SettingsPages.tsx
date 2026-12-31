@@ -8,6 +8,8 @@ import { accountProblem, changeEmail, changePassword, deleteAccount, getMyData, 
 import { unblockPerson, useBlocked } from './blocks';
 import { showDialog, showToast } from './Dialog';
 import { useHistory } from './HistoryContext';
+import { forgetSearches, setTopic, startOver, useMemory } from './device';
+import { useTaste } from './taste';
 import { Look, setLook, useLook } from './look';
 import { saveMe, useFollowRequests, useMe } from './me';
 import { usePicture } from './pictures';
@@ -344,6 +346,7 @@ const HistoryPage = () => {
   const navigation = useNavigation<any>();
   const me = useMe();
   const { history, clearHistory } = useHistory();
+  const { searches } = useMemory();
   const confirmClear = () =>
     showDialog({
       title: 'Clear your history?',
@@ -367,11 +370,52 @@ const HistoryPage = () => {
     <View>
       <Toggle
         label="Keep my history" on={me.keepHistory !== false} onChange={(on) => save({ keepHistory: on })}
-        detail="Recipes you open are saved so you can find them again. Only you can see them."
+        detail="Recipes you open and things you search for are saved so you can find them again. Only you can see them."
       />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
         <Button label="See my history" kind="quiet" onPress={() => navigation.navigate('History')} />
         <Button label="Clear history" kind="danger" disabled={!history.length} onPress={confirmClear} />
+        <Button label="Clear searches" kind="danger" disabled={!searches.length} onPress={() => { forgetSearches(); showToast('Recent searches cleared'); }} />
+      </View>
+    </View>
+  );
+};
+
+const foods = ['Breakfast', 'Chicken', 'Beef', 'Pork', 'Lamb', 'Seafood', 'Pasta', 'Vegetarian', 'Vegan', 'Soup', 'Salad', 'Side', 'Starter', 'Dessert'];
+const foodNames: Record<string, string> = { Soup: 'Soups', Salad: 'Salads', Side: 'Side dishes', Starter: 'Starters', Dessert: 'Desserts' };
+
+const FeedPage = () => {
+  const { topics, hidden } = useMemory();
+  const taste = useTaste();
+  const confirmReset = () =>
+    showDialog({
+      title: 'Start your recommendations over?',
+      message: "For You and Explore will act like you're new. Your saved recipes, likes and history stay where they are.",
+      actions: [{ label: 'Cancel', kind: 'quiet' }, { label: 'Start over', kind: 'danger', onPress: () => { startOver(taste.ids); showToast('Recommendations started over'); } }],
+    });
+  return (
+    <View style={{ gap: 12 }}>
+      <T>Choose what you like to cook, and you'll see more of it on For You and Explore.</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+        {foods.map((food) => {
+          const on = topics.includes(food);
+          return (
+            <Pressable key={food} role="checkbox" aria-checked={on} aria-label={foodNames[food] ?? food} onPress={() => setTopic(food, !on)} style={[styles.food, on && { backgroundColor: colors.beet }]}>
+              <Ionicons name={on ? 'checkmark' : 'add'} size={18} color={on ? colors.white : colors.accent} />
+              <T v="strong" color={on ? colors.white : colors.ink}>{foodNames[food] ?? food}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.part}>
+        <T v="h3">How it works</T>
+        <T>Recipes you save count the most, then ones you like, then ones you open. New uploads are mixed in, and so is something different now and then. To see less of something, tap More on a recipe, then Not interested.</T>
+        <T color={colors.mute}>
+          {taste.ids.length === 0 ? 'Nothing you\'ve saved, liked or opened counts yet.' : `Right now ${taste.ids.length} ${taste.ids.length === 1 ? 'recipe counts' : 'recipes count'}.`}
+          {hidden.length > 0 && ` You've hidden ${hidden.length}.`}
+          {' '}This is worked out on this device and never sent anywhere.
+        </T>
+        <Button label="Start over" kind="danger" disabled={taste.empty && !hidden.length} onPress={confirmReset} style={styles.button} />
       </View>
     </View>
   );
@@ -402,7 +446,8 @@ const KeptPage = () => (
     points={[
       ['What everyone on CookMate can see', 'Your username, photo, bio, followers, who you follow, and your comments. Also the recipes you upload and save, unless you change that under Privacy.'],
       ['What only you see in the app', "Your email, history, groceries, likes, and who you've blocked. Messages are between you and the person you're talking to."],
-      ['Where it is stored', "In Firebase, a service from Google. Your password goes to Firebase, and CookMate never sees it. The person who runs CookMate can open the rest of what's stored, for example to look into a report."],
+      ['What stays on this device', "Your recent searches, what your feed has shown you, recipes you're not interested in, and the food you said you like."],
+      ['Where the rest is stored', "In Firebase, a service from Google. Your password goes to Firebase, and CookMate never sees it. The person who runs CookMate can open the rest of what's stored, for example to look into a report."],
       ['Ads and tracking', "CookMate has no ads and doesn't sell your information. Recipe photos load from TheMealDB, and videos and links open other sites, which have their own rules."],
       ['Taking it with you', 'You can download your data or delete your account in Settings at any time.'],
     ]}
@@ -475,6 +520,7 @@ export const pages = {
   requests: { title: 'Follow requests', Page: RequestsPage },
   blocked: { title: 'Blocked people', Page: BlockedPage },
   look: { title: 'Appearance', Page: LookPage },
+  feed: { title: 'Recommendations', Page: FeedPage },
   history: { title: 'History', Page: HistoryPage },
   rules: { title: 'Community rules', Page: RulesPage },
   kept: { title: 'What CookMate keeps', Page: KeptPage },
@@ -486,6 +532,7 @@ export type PageName = keyof typeof pages;
 const styles = StyleSheet.create({
   small: { minHeight: 44, paddingHorizontal: 18 },
   button: { alignSelf: 'flex-start' },
+  food: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.petal },
   part: { gap: 16, marginTop: 20, paddingTop: 28, borderTopWidth: 2, borderTopColor: colors.petal },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingVertical: 16, borderBottomWidth: 2, borderBottomColor: colors.petal },
   track: { width: 52, height: 32, borderRadius: 16, borderWidth: 2, padding: 4, borderColor: colors.mute },

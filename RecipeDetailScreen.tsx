@@ -15,7 +15,7 @@ import Ingredients from './Ingredients';
 import Steps from './Steps';
 import PostActions from './PostActions';
 import { useLikes } from './LikesContext';
-import { MoreToCook } from './RecipeGrid';
+import { MoreLikeThis, RecipeGrid } from './RecipeGrid';
 import Tablecloth from './Tablecloth';
 import { setFollowing } from './UserService';
 import { colors, useContentWidth, useWide } from './theme';
@@ -26,7 +26,7 @@ import { toIngredients, toRecipe, toSteps } from './recipes';
 import { CardRecipe, RootStackParamList } from './types';
 
 const RecipeDetailScreen = () => {
-  const { id, isUploaded = false, ownerId, recommendedReason, favoriteTitle } =
+  const { id, isUploaded = false, ownerId, why } =
     useRoute<RouteProp<RootStackParamList, 'RecipeDetail'>>().params;
   const navigation = useNavigation<any>();
   const [recipe, setRecipe] = useState<any>(null);
@@ -112,6 +112,7 @@ const RecipeDetailScreen = () => {
   }
 
   const ingredients = toIngredients(recipe);
+  const alsoTheirs = others.filter((other) => String(other.id) !== String(id));
   const steps = toSteps(recipe);
   const summary: CardRecipe = isLibraryId(id) ? recipe : { ...toRecipe({ ...recipe, id }), isUploaded, uploaderId: recipeOwnerId, uploaderUsername: ownerName };
 
@@ -194,9 +195,7 @@ const RecipeDetailScreen = () => {
           {summary.originalUrl && <WebLink label="Original recipe" url={summary.originalUrl} />}
         </View>
       )}
-      {recommendedReason && favoriteTitle && (
-        <T color={colors.white} style={{ marginTop: 10 }}>Suggested because you saved {favoriteTitle}.</T>
-      )}
+      {why && <T color={colors.white} style={{ marginTop: 10 }}>{why}</T>}
       {facts.length > 0 && (
         <View style={styles.facts}>
           {facts.map(([icon, text]) => (
@@ -255,7 +254,13 @@ const RecipeDetailScreen = () => {
           </View>
           {!threeColumns && commentsBox}
         </View>
-        <MoreToCook first={isMine ? [] : others} skip={id} style={fullPage} />
+        {!isMine && alsoTheirs.length > 0 && (
+          <View style={[fullPage, { marginTop: 40 }]}>
+            <T v="h2" style={{ marginBottom: 16 }}>More from {ownerName || 'this cook'}</T>
+            <RecipeGrid recipes={alsoTheirs} rows={1} />
+          </View>
+        )}
+        <MoreLikeThis recipe={summary} style={fullPage} />
         {wide && back}
       </ScrollView>
 

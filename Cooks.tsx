@@ -65,7 +65,7 @@ const Cooks = ({ cooks, column, onChange }: { cooks: Person[]; column?: boolean;
           </View>
           <View style={column ? { flex: 1 } : { alignItems: 'center' }}>
             <T v="strong" numberOfLines={1}>{cook.username}</T>
-            <T v="meta" color={colors.mute}>{followerText(cook.followersCount)}</T>
+            <T v="meta" color={colors.mute} numberOfLines={2} style={!column && { textAlign: 'center' }}>{cook.reason ?? followerText(cook.followersCount)}</T>
           </View>
         </Pressable>
         <Button

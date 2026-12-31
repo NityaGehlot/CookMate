@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { TextInput, TextInputProps, View } from 'react-native';
 import FilterModal from './FilterModal';
 import { Field, IconButton } from './ui';
 import { colors } from './theme';
@@ -15,10 +15,14 @@ type Props = {
   onSearch?: () => void;
   onClear?: () => void;
   fieldColor?: string;
+  /** Called instead of onSearch when the filters close. */
+  onFiltered?: () => void;
+  /** Anything else for the text field. `onOpen` runs when it's focused. */
+  input?: TextInputProps & { ref?: React.Ref<TextInput>; onOpen?: () => void };
 };
 
-/** The search field with its filters, used on Home, Saved and History. */
-const SearchRecipe = ({ placeholder, text, setText, filters, setFilters, onSearch, onClear, fieldColor }: Props) => {
+/** The search field with its filters, used on Explore, Saved and History. */
+const SearchRecipe = ({ placeholder, text, setText, filters, setFilters, onSearch, onClear, fieldColor, onFiltered, input }: Props) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const active = countFilters(filters);
 
@@ -32,6 +36,7 @@ const SearchRecipe = ({ placeholder, text, setText, filters, setFilters, onSearc
         returnKeyType="search"
         left="search"
         fieldColor={fieldColor}
+        {...input}
         right={
           <View style={{ flexDirection: 'row' }}>
             {(text !== '' || (onClear && active > 0)) && (
@@ -51,7 +56,7 @@ const SearchRecipe = ({ placeholder, text, setText, filters, setFilters, onSearc
         visible={filtersOpen}
         filters={filters}
         setFilters={setFilters}
-        onClose={() => { setFiltersOpen(false); onSearch?.(); }}
+        onClose={() => { setFiltersOpen(false); (onFiltered ?? onSearch)?.(); }}
       />
     </>
   );

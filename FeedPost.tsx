@@ -50,7 +50,7 @@ const FeedPost = ({ recipe, width, height, beside, active, onComment, following,
   const tags = (recipe.category ? [recipe.category, recipe.area] : [recipe.mealType, ...(Array.isArray(recipe.diets) ? recipe.diets : [])])
     .filter((tag): tag is string => Boolean(tag) && tag !== 'Miscellaneous')
     .slice(0, 3);
-  const facts = recipe.favoriteTitle ? `Because you saved ${recipe.favoriteTitle}` : recipeFacts(recipe);
+  const facts = recipe.why ?? recipeFacts(recipe);
 
   const actions = (
     <View style={beside ? styles.beside : styles.onPost}>
@@ -95,7 +95,7 @@ const FeedPost = ({ recipe, width, height, beside, active, onComment, following,
           {tags.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
               {tags.map((tag) => (
-                <Pressable key={tag} accessibilityRole="link" onPress={() => navigation.navigate('Explore', { search: tag, at: Date.now() })} style={{ minHeight: 30, justifyContent: 'center' }}>
+                <Pressable key={tag} accessibilityRole="link" onPress={() => navigation.navigate('Explore', { search: tag, tag: true, at: Date.now() })} style={{ minHeight: 30, justifyContent: 'center' }}>
                   <T v="strong" color={colors.white}>#{tag.replace(/\s+/g, '')}</T>
                 </Pressable>
               ))}

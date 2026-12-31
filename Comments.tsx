@@ -103,7 +103,9 @@ const Comments = ({ recipeId, isMine, comments, failed, onClose, embedded, write
     setProblem('');
     try {
       await addDoc(commentsOf(recipeId), { text: comment, authorId: myId, createdAt: serverTimestamp() });
-    } catch (error) {
+    } catch (error: any) {
+      // A shaky connection can send it twice. This means the first one saved.
+      if (error.code === 'already-exists') return;
       console.error('Posting a comment failed:', error);
       setText(comment); // Keep what they wrote
       setProblem("Couldn't post your comment. Check your connection and try again.");

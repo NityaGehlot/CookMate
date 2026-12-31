@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { MoreToCook, RecipeGrid } from './RecipeGrid';
 import SearchRecipe from './SearchRecipe';
 import { fullPage, Header, Notice, screen } from './ui';
+import { findRecipes, makeIndex } from './matching';
 import { Filters, matchesFilters, noFilters } from './recipes';
 import { Recipe } from './types';
 
@@ -20,7 +21,8 @@ const RecipeLibrary = ({ title, recipes, emptyTitle, emptyMessage, onRemove }: P
   const navigation = useNavigation<any>();
   const [text, setText] = useState('');
   const [filters, setFilters] = useState<Filters>(noFilters);
-  const shown = recipes.filter((r) => r.title.toLowerCase().includes(text.trim().toLowerCase()) && matchesFilters(r, filters));
+  const index = useMemo(() => makeIndex(recipes), [recipes]);
+  const shown = useMemo(() => findRecipes(index, text).recipes, [index, text]).filter((r) => matchesFilters(r, filters));
 
   return (
     <View style={screen}>

@@ -9,6 +9,8 @@ import { Recipe } from './types';
 type Likeable = Pick<Recipe, 'id' | 'uploaderId' | 'likes'>;
 
 type LikesContextType = {
+  /** Ids of every recipe you like. */
+  liked: ReadonlySet<string>;
   isLiked: (recipe: Likeable) => boolean;
   likeCount: (recipe: Likeable) => number;
   toggleLike: (recipe: Likeable) => Promise<void>;
@@ -18,7 +20,7 @@ type LikesContextType = {
   loadCount: (recipe: Likeable) => void;
 };
 
-const LikesContext = createContext<LikesContextType>({} as LikesContextType);
+const LikesContext = createContext<LikesContextType>({ liked: new Set<string>() } as unknown as LikesContextType);
 export const useLikes = () => useContext(LikesContext);
 
 /** Shared recipes carry their own count. The rest keep it in `recipes`. */
@@ -79,7 +81,7 @@ export const LikesProvider = ({ children }: { children: React.ReactNode }) => {
       }
     };
 
-    return { isLiked, likeCount, toggleLike, setCounts, loadCount };
+    return { liked, isLiked, likeCount, toggleLike, setCounts, loadCount };
   }, [uid, liked, counts, setCounts, loadCount]);
 
   return <LikesContext.Provider value={value}>{children}</LikesContext.Provider>;

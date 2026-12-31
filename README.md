@@ -21,6 +21,9 @@ come back to it and started refining it: putting it on the web, fixing bugs, and
 - **Build a grocery list** from a recipe's ingredients, add your own items, check them off, and find
   a store nearby.
 - **Upload your own recipes** with a photo, and explore what other people have uploaded.
+- **Search like a social app.** Suggestions appear as you type, with recipes, cooks and your recent
+  searches. It fixes spelling mistakes and offers related searches.
+- **A feed that learns.** For You follows what you save, like and open, worked out on your own device.
 - **Make it yours.** Settings has dark mode, private accounts with follow requests, who can message you,
   history controls, your password and email, a download of your data, and account deletion.
 - **Stay safe.** Report a recipe, comment or person, and block anyone you don't want to hear from.

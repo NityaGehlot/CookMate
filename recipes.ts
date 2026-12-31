@@ -3,7 +3,8 @@ import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
 import { firestore } from './firebase';
 import { useFavorites } from './FavoritesContext';
 import { showDialog } from './Dialog';
-import { getLibrary, getLibraryRecipe, searchLibrary } from './library';
+import { getLibrary, getLibraryIndex } from './library';
+import { similarRecipes } from './matching';
 import { isUploadedId } from './recipeIds';
 import { toStored } from './stored';
 import { Recipe } from './types';
@@ -28,22 +29,8 @@ export const getRecipeIdeas = async (start = 0, count = 24): Promise<Recipe[]> =
 export const loadCategory = async (kind: Partial<Pick<Recipe, 'category' | 'mealType'>>): Promise<Recipe[]> =>
   (await getLibrary()).filter((r) => (!kind.category || r.category === kind.category) && (!kind.mealType || r.mealType === kind.mealType));
 
-/** Recipes like one you saved. */
-export const getSuggestions = async (saved: Recipe[]): Promise<Recipe[]> => {
-  const liked = saved[Math.floor(Math.random() * saved.length)];
-  const category = (await getLibraryRecipe(liked.id))?.category;
-  const mealType = liked.mealType?.split(',')[0].toLowerCase();
-  if (!category && !mealType) return [];
-  const known = new Set(saved.map((r) => String(r.id)));
-  return (await loadCategory(category ? { category } : { mealType }))
-    .filter((r) => !known.has(String(r.id)))
-    .slice(-10) // The start of the list is already in the feed
-    .map((r) => ({ ...r, reason: 'MealType', favoriteTitle: liked.title }));
-};
-
-/** Searches CookMate's own recipes. */
-export const searchRecipes = async (query: string, filters: Filters): Promise<Recipe[]> =>
-  (await searchLibrary(query)).filter((recipe) => matchesFilters(recipe, filters));
+/** CookMate's own recipes that are most like this one. */
+export const getSimilar = async (recipe: Recipe, count = 12): Promise<Recipe[]> => similarRecipes(await getLibraryIndex(), recipe, count);
 
 /** "35 min, serves 4" */
 export const recipeFacts = (r: { readyInMinutes?: any; servings?: any }) =>
@@ -96,7 +83,7 @@ export const useRecipeActions = () => {
 
   const open = async (recipe: Recipe) => {
     if (!isUploadedId(recipe.id)) {
-      navigation.navigate('RecipeDetail', { id: recipe.id, recommendedReason: recipe.reason, favoriteTitle: recipe.favoriteTitle });
+      navigation.navigate('RecipeDetail', { id: recipe.id, why: recipe.why });
       return;
     }
     const ownerId = await findUploader(recipe).catch(() => undefined);

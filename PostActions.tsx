@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { auth } from './firebase';
 import { showSafety } from './Safety';
+import { hideRecipe, showAgain } from './device';
+import { showToast } from './Dialog';
 import ShareSheet from './ShareSheet';
 import { T } from './ui';
 import { colors, fonts } from './theme';
@@ -22,7 +24,7 @@ type Props = {
 
 const short = (count: number) => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0)}K`);
 
-/** Like, comment, save and share, plus reporting or blocking on other people's recipes. */
+/** Like, comment, save and share, plus a menu to hide, report or block on recipes that aren't yours. */
 const PostActions = ({ recipe, comments = 0, onComment, layout, onPhoto }: Props) => {
   const { isLiked, likeCount, toggleLike } = useLikes();
   const { toggleSaved, isFavorite } = useRecipeActions();
@@ -37,9 +39,15 @@ const PostActions = ({ recipe, comments = 0, onComment, layout, onPhoto }: Props
     { icon: 'chatbubble-ellipses-outline', label: 'Comments', text: comments ? short(comments) : 'Comment', onPress: onComment },
     { icon: saved ? 'bookmark' : 'bookmark-outline', label: saved ? 'Remove from saved' : 'Save recipe', text: saved ? 'Saved' : 'Save', on: saved, tint: '#FFC94A', onPress: () => toggleSaved(recipe) },
     { icon: 'arrow-redo-outline', label: 'Share', text: 'Share', onPress: () => setSharing(true) },
-    ...(uploaderId && uploaderId !== auth.currentUser?.uid ? [{
-      icon: 'ellipsis-horizontal', label: 'Report or block', text: 'More',
-      onPress: () => showSafety({ kind: 'recipe', id: String(recipe.id), text: recipe.title, ownerId: uploaderId, ownerName: recipe.uploaderUsername || 'this cook' }),
+    ...(uploaderId !== auth.currentUser?.uid ? [{
+      icon: 'ellipsis-horizontal', label: 'More options', text: 'More',
+      onPress: () => showSafety({
+        kind: 'recipe', id: String(recipe.id), text: recipe.title, ownerId: uploaderId ?? '', ownerName: uploaderId ? recipe.uploaderUsername || 'this cook' : 'CookMate',
+        onHide: () => {
+          hideRecipe(recipe.id);
+          showToast("You'll see fewer recipes like this", { label: 'Undo', onPress: () => showAgain(recipe.id) });
+        },
+      }),
     }] : []),
   ];
 

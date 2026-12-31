@@ -1,4 +1,5 @@
-// Downloads TheMealDB's recipes into data/recipes.json, which the app reads instead of calling an API.
+// Downloads TheMealDB's recipes into data/recipes.json, which the app reads instead of calling an API,
+// and the names of the ingredients they use into data/ingredients.json, for suggestions while typing.
 // Run it now and then to pick up new recipes:  node scripts/get-recipes.mjs
 // Uses their free development key unless THEMEALDB_KEY is set. Never commit a private key.
 import { writeFile } from 'node:fs/promises';
@@ -53,3 +54,19 @@ const recipes = [...meals.values()]
 if (recipes.length < 500) throw new Error(`Only found ${recipes.length} recipes, so the old file was kept`);
 await writeFile(new URL('../data/recipes.json', import.meta.url), `[\n${recipes.map((r) => JSON.stringify(r)).join(',\n')}\n]\n`);
 console.log(`Saved ${recipes.length} recipes`);
+
+const plain = (text) => ` ${text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const lists = recipes.map((recipe) => plain(recipe.ingredients.replaceAll('\n', ' , ')));
+const response = await fetch(`${API}/list.php?i=list`);
+if (!response.ok) throw new Error(`TheMealDB answered ${response.status} for its ingredients`);
+const names = new Map(); // without the s on the end, so "Egg" and "Eggs" are one
+for (const { strIngredient } of (await response.json()).meals) {
+  const name = clean(strIngredient).toLowerCase();
+  if (/,|\b(chopped|minced|beaten|diced|sliced|grated|shredded|crushed|freshly|ground|dried|free-range|all purpose)\b/.test(name)) continue;
+  const uses = lists.filter((list) => list.includes(plain(name))).length;
+  const key = plain(name).trim().replace(/(o)es$|s$/, '$1');
+  if (uses >= 3 && uses > (names.get(key)?.uses ?? 0)) names.set(key, { name, uses });
+}
+const ingredients = [...names.values()].sort((a, b) => b.uses - a.uses).map(({ name }) => name);
+await writeFile(new URL('../data/ingredients.json', import.meta.url), `${JSON.stringify(ingredients)}\n`);
+console.log(`Saved ${ingredients.length} ingredients`);
